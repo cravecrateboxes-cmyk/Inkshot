@@ -343,7 +343,8 @@ func free_spot(x: float, z: float) -> Vector2:
 			if b["noRay"]:
 				continue
 			var f := w.ground_at(px, pz)
-			if float(b["y0"]) - f < 0.6 and float(b["y1"]) - f > 0.15 and px > float(b["x0"]) - 0.35 and px < float(b["x1"]) + 0.35 and pz > float(b["z0"]) - 0.35 and pz < float(b["z1"]) + 0.35:
+			# drops.js: b.y0 < 0.6 && b.y1 > 0.15 on a flat floor at y = 0; here measured from the ground under the spot
+			if float(b["y0"]) - f < 0.6 and float(b["y1"]) - f > 0.15:
 				return true
 		return false
 	if not blocked.call(x, z):
