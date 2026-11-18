@@ -67,6 +67,8 @@ var _actx := {}
 var _aplayer := {}
 var _pd := {}                  ## FxEnv.player
 var _eye_y := 0.0
+var _shot_god := false        ## shot mode: the player takes no damage (staged moments, not fights)
+var prof := {"ai_us": 0.0, "late_us": 0.0}   ## CPU time of AI.update and of the late frame, summed (perf preset)
 
 
 func _init() -> void:
@@ -373,6 +375,8 @@ func start_level() -> void:
 	camp = -1
 	_reset_level_state()
 	ui.setup(profile, player)
+	ui.level_info["level"] = map_level()
+	ui.level_info["name"] = LEVEL_NAME
 	ui.level_info["zone"] = 1
 	ui.level_info["zones"] = areas.size()
 	var s := profile.slot
@@ -702,6 +706,8 @@ func _process(dt: float) -> void:
 		FxEnv.hitstop = maxf(0.0, FxEnv.hitstop - dt)
 	player.set_physics_process(not weapons.frozen)
 	var p: Dictionary = weapons.p
+	if _shot_god:
+		player.protect = 999.0
 	if not bool(run["started"]):
 		run["introT"] = float(run["introT"]) - dt
 		if float(run["introT"]) <= 0.0:
@@ -775,7 +781,9 @@ func _step(step: float) -> void:
 	_actx["hurt"] = hurt
 	_actx["shake"] = player.add_trauma
 	_actx["onKill"] = weapons.on_kill
+	var t0 := Time.get_ticks_usec()
 	ai.update(step, _actx)
+	prof["ai_us"] = float(prof["ai_us"]) + Time.get_ticks_usec() - t0
 	var kx: float = _aplayer["knockX"]
 	var kz: float = _aplayer["knockZ"]
 	if kx != 0.0 or kz != 0.0:
@@ -815,6 +823,12 @@ func _push_health() -> void:
 func _late(dt: float) -> void:
 	if mode == "title" or mode == "boot":
 		return
+	var tl0 := Time.get_ticks_usec()
+	_late_frame(dt)
+	prof["late_us"] = float(prof["late_us"]) + Time.get_ticks_usec() - tl0
+
+
+func _late_frame(dt: float) -> void:
 	var sim_dt: float = 0.0 if weapons.frozen else dt
 	var p: Dictionary = weapons.p
 	var pd := _pdict()
@@ -1277,6 +1291,7 @@ func _run_shots(names: PackedStringArray, out: String) -> void:
 	start_level()
 	run["introT"] = 0.0
 	await _frames(4)
+	_shot_god = true
 	for nm in names:
 		var n := String(nm).strip_edges()
 		if n == "":
@@ -1318,7 +1333,8 @@ func _shot(n: String, out: String) -> void:
 			await _frames(30)
 		"village":
 			var v: Vector3 = A["VILLAGE"]
-			_place(v.x + 24.0, v.z + 30.0, v.x, v.z, -0.02)
+			var vs := _open_spot(v.x + 8.0, v.z + 24.0)
+			_place(vs.x, vs.y, v.x, v.z, -0.04)
 			await _frames(30)
 		"factory":
 			var f: Vector3 = A["FACTORY"]
@@ -1329,27 +1345,35 @@ func _shot(n: String, out: String) -> void:
 			_place(rl.x - 30.0, rl.z + 22.0, rl.x, rl.z, 0.02)
 			await _frames(30)
 		"fight", "firing":
-			# a robot and a trooper at about 8 m, awake
-			var pos := _open_spot(fw.player_start["pos"].x, fw.player_start["pos"].z - 30.0)
-			var yaw := 0.0
-			_place(pos.x, pos.y, pos.x, pos.y - 10.0)
+			# a robot and a trooper at about 8 m, awake, on open flat ground; nothing else awake
+			_quiet()
+			var fs := _flat_spot()
+			var yaw: float = fs["yaw"]
+			var pos: Vector2 = fs["pos"]
+			_place(pos.x, pos.y, pos.x - sin(yaw), pos.y - cos(yaw), -0.05)
 			var f := Vector3(-sin(yaw), 0, -cos(yaw))
 			var r := Vector3(cos(yaw), 0, -sin(yaw))
-			var a := Vector3(pos.x, 0, pos.y) + f * 8.0 - r * 1.8
-			var b := Vector3(pos.x, 0, pos.y) + f * 8.5 + r * 2.0
-			var g1 := ai.spawn_garrison("gunner", a.x, a.z, PI + yaw, -2, {"state": "alert"})
-			var g2 := ai.spawn_garrison("soldier", b.x, b.z, PI + yaw, -2, {"state": "alert"})
-			for k in 50:
-				await get_tree().process_frame
+			var a := Vector3(pos.x, 0, pos.y) + f * 7.5 - r * 1.9
+			var b := Vector3(pos.x, 0, pos.y) + f * 8.5 + r * 1.9
+			var face := atan2(-f.x, -f.z)
+			var g1 := ai.spawn_garrison("gunner", a.x, a.z, face, -2, {"state": "alert", "leash": 1.0})
+			var g2 := ai.spawn_garrison("soldier", b.x, b.z, face, -2, {"state": "alert", "leash": 1.0})
+			await _frames(40)
 			if n == "firing":
-				weapons.sim_input = true
-				var tgt: EnemyRobot = g1 if g1 != null else g2
-				for k in 4:
+				var tgt: EnemyRobot = g2 if g2 != null else g1
+				var shots := 0
+				for k in 40:
 					if tgt != null and tgt.on:
-						_aim_at(Vector3(tgt.x, tgt.y + 0.9, tgt.z))
-					weapons.fire()
-					await _frames(3)
+						_aim_at(Vector3(tgt.x, tgt.y + 1.0, tgt.z))
+					if weapons.fire():
+						shots += 1
+						if shots >= 4:
+							break
+					await get_tree().process_frame
 				await _frames(1)
+			else:
+				_aim_at(Vector3((a.x + b.x) * 0.5, fw.height_at((a.x + b.x) * 0.5, (a.z + b.z) * 0.5) + 0.9, (a.z + b.z) * 0.5))
+				await _frames(2)
 			await _save(out, n)
 			for rr: EnemyRobot in [g1, g2]:
 				if rr != null and rr.on:
@@ -1357,23 +1381,77 @@ func _shot(n: String, out: String) -> void:
 			await _frames(30)
 			return
 		"explosion":
-			var pos2 := _open_spot(fw.player_start["pos"].x + 10.0, fw.player_start["pos"].z - 20.0)
-			_place(pos2.x, pos2.y, pos2.x, pos2.y - 10.0, -0.05)
-			await _frames(10)
-			var ex := Vector3(pos2.x, fw.height_at(pos2.x, pos2.y - 11.0), pos2.y - 11.0)
-			Boom.blast(ex.x, ex.y + 0.3, ex.z, 3.5, "")
-			Boom.on_blast(ex.x, ex.y + 0.3, ex.z, 3.5)
+			# the standard blast (IB.Projectiles.explode(x, 0.45, z, R 3, bomber), as the reference), 12 m ahead, frame 9
+			_quiet()
+			var fs2 := _flat_spot()
+			var yaw2: float = fs2["yaw"]
+			var pos2: Vector2 = fs2["pos"]
+			_place(pos2.x, pos2.y, pos2.x - sin(yaw2), pos2.y - cos(yaw2), -0.08)
+			await _frames(20)
+			var ex := Vector3(pos2.x - sin(yaw2) * 12.0, 0.0, pos2.y - cos(yaw2) * 12.0)
+			ex.y = fw.height_at(ex.x, ex.z)
+			weapons.projectiles.explode(ex.x, ex.y + 0.45, ex.z, 3.0, 0.0, 0.0, {"type": "bomber", "x": ex.x, "z": ex.z})
 			await _frames(9)
 		"loot":
-			var pos3 := _open_spot(fw.player_start["pos"].x - 6.0, fw.player_start["pos"].z - 12.0)
-			_place(pos3.x, pos3.y, pos3.x, pos3.y - 10.0, -0.28)
+			_quiet()
+			var fs3 := _flat_spot()
+			var yaw3: float = fs3["yaw"]
+			var pos3: Vector2 = fs3["pos"]
+			_place(pos3.x, pos3.y, pos3.x - sin(yaw3), pos3.y - cos(yaw3), -0.25)
+			var fw3 := Vector2(-sin(yaw3), -cos(yaw3))
+			var rt3 := Vector2(cos(yaw3), -sin(yaw3))
+			var gpos := pos3 + fw3 * 3.4 - rt3 * 1.2
+			var wpos := pos3 + fw3 * 4.6 + rt3 * 1.4
 			var it: Dictionary = InkLoot.make_item("shield", "epic", float(map_level()), InkRng.mulberry32(5))
-			Drops.spawn(it, pos3.x - 0.4, pos3.y - 3.2, fw.floor_at(pos3.x, pos3.y - 3.2))
-			WeaponDrops.spawn("buzz", "purple", pos3.x + 1.6, pos3.y - 4.5, false, fw.floor_at(pos3.x + 1.6, pos3.y - 4.5), map_level())
+			Drops.spawn(it, gpos.x, gpos.y, fw.floor_at(gpos.x, gpos.y))
+			WeaponDrops.spawn("buzz", "purple", wpos.x, wpos.y, false, fw.floor_at(wpos.x, wpos.y), map_level())
+			await _frames(40)
+			# the gun card: look at it from within reach
+			_place(pos3.x + fw3.x * 2.4 + rt3.x * 0.6, pos3.y + fw3.y * 2.4 + rt3.y * 0.6, wpos.x, wpos.y, -0.3)
+			await _frames(20)
+		"perf", "perf_village":
+			# the busiest views with ~10 robots awake round the player: draw calls, primitives, CPU per frame
+			var v2: Vector3 = A["VILLAGE"] if n == "perf_village" else fw.player_start["pos"]
+			var sp := _open_spot(v2.x + (24.0 if n == "perf_village" else 0.0), v2.z + (30.0 if n == "perf_village" else -6.0))
+			_place(sp.x, sp.y, A["FACTORY"].x if n == "perf" else v2.x, A["FACTORY"].z if n == "perf" else v2.z, 0.0)
+			var types := ["gunner", "soldier", "crawler", "drone", "soldier", "grenadier", "gunner", "rocketeer", "crawler", "soldier"]
+			var extra: Array = []
+			for k in types.size():
+				var ang := -PI * 0.5 + PI * k / float(types.size() - 1)
+				var dist := 12.0 + 3.0 * (k % 3)
+				var yaw0 := player.rotation.y
+				var fx0 := -sin(yaw0 + ang * 0.6)
+				var fz0 := -cos(yaw0 + ang * 0.6)
+				var rr2 := ai.spawn_garrison(types[k], sp.x + fx0 * dist, sp.y + fz0 * dist, 0.0, -2, {"state": "alert"})
+				if rr2 != null:
+					extra.append(rr2)
+			player.protect = 999.0
 			await _frames(60)
+			var frames := 120
+			var draws := 0.0
+			var prims := 0.0
+			var proc := 0.0
+			var t0 := Time.get_ticks_usec()
+			prof["ai_us"] = 0.0
+			prof["late_us"] = 0.0
+			for k in frames:
+				player.protect = 999.0
+				await get_tree().process_frame
+				draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+				prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+				proc += Performance.get_monitor(Performance.TIME_PROCESS)
+			var wall := (Time.get_ticks_usec() - t0) / 1000.0 / frames
+			print("level perf %s: robots awake %d, draw calls %.0f, primitives %.2f M, process (CPU) %.2f ms, AI.update %.2f ms, late frame (AI.sync, fx, HUD) %.2f ms, wall frame %.1f ms (software rendering)" % [n, extra.size(), draws / frames, prims / frames / 1e6, proc / frames * 1000.0, float(prof["ai_us"]) / frames / 1000.0, float(prof["late_us"]) / frames / 1000.0, wall])
+			await _save(out, n)
+			for rr3: EnemyRobot in extra:
+				if rr3.on:
+					ai.kill(rr3, null, true)
+			player.protect = 0.0
+			await _frames(20)
+			return
 		"fieldkit":
 			ui.kit.open(0)
-			await _frames(20)
+			await _frames(90)
 		"pause":
 			ui.pause_game()
 			await _frames(20)
@@ -1388,6 +1466,50 @@ func _shot(n: String, out: String) -> void:
 	if n == "fieldkit":
 		ui.kit.close()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## shot staging: no robots, no effects or ink left on screen from the moment before
+func _quiet() -> void:
+	ai.clear()
+	posts.clear()
+	InkFX.clear()
+	InkStatus.clear()
+	weapons.projectiles.clear()
+	Drops.clear()
+	WeaponDrops.clear()
+	pickups.clear()
+	hud.damage_flash(0.0)
+	var p: Dictionary = weapons.p
+	p["health"] = p["maxHp"]
+	weapons.gear.fill_shield()
+
+
+## a spot on open, nearly flat ground with 16 m clear ahead, in the fields / drop / evac / village areas
+func _flat_spot() -> Dictionary:
+	for ai_i: int in [1, 0, 6, 2]:
+		var a: Dictionary = areas[ai_i]
+		var cx := float(a["ox"]) + float(a["w"]) * 0.5
+		var cz := float(a["oz"]) + float(a["h"]) * 0.5
+		for r in range(0, 48, 3):
+			for k in (1 if r == 0 else 16):
+				var x := cx + cos(TAU * k / 16.0) * r
+				var z := cz + sin(TAU * k / 16.0) * r
+				for yaw: float in [0.0, PI * 0.5, -PI * 0.5, PI]:
+					var g0 := fw.height_at(x, z)
+					var ok := true
+					var d := 0.0
+					while d <= 16.0 and ok:
+						var tx := x - sin(yaw) * d
+						var tz := z - cos(yaw) * d
+						for side: float in [-3.0, 0.0, 3.0]:
+							var sx := tx + cos(yaw) * side
+							var sz := tz - sin(yaw) * side
+							if not enemy_world.is_open(ai_i, sx, sz) or absf(fw.height_at(sx, sz) - g0) > 0.7 or absf(fw.floor_at(sx, sz) - fw.height_at(sx, sz)) > 0.05:
+								ok = false
+						d += 2.0
+					if ok:
+						return {"pos": Vector2(x, z), "yaw": yaw}
+	return {"pos": Vector2(fw.player_start["pos"].x, fw.player_start["pos"].z), "yaw": 0.0}
 
 
 func _aim_at(t: Vector3) -> void:

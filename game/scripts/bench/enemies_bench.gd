@@ -175,10 +175,17 @@ func _turnarounds() -> void:
 		done[t] = true
 		for vw: Array in [["close-front", 0.0], ["close-34", 0.7], ["close-back", 2.5]]:
 			var spec := {"name": t + "-" + vw[0], "type": t, "seed": 5, "level": 1, "pose": true, "dist": 2.8, "turn": vw[1], "frames": 4}
-			var r := _begin(spec)
+			# --tv=type:variant,...: the trooper colourway of the library shot (rolled at random there)
+			var hd := {}
+			for kv: String in _arg("tv", "").split(",", false):
+				if kv.get_slice(":", 0) == t:
+					hd = {"tv0": int(kv.get_slice(":", 1)), "rn": 0, "rn0": 0}
+			var r := _begin(spec, hd)
 			# tools/ref/enemies.js shoots portraits before the run starts: the game loop only syncs (no AI.update),
-			# so a flyer stays at the height the script gave it
-			for i in 4:
+			# so a flyer stays at the height the script gave it. --warm=n: n syncs instead of 4 (the library's trooper
+			# rigs were already blended into their low-ready pose: a pooled rig, see enemies.md)
+			var nsync := int(_arg("warm", "4")) if ai.rig != null and ai.rig.TYPES.has(t) else 4
+			for i in nsync:
 				_k += 1
 				ai.sync(_tr_dt())
 			await _shoot(spec, {"cam": _cam_for(spec, r), "file": t + "-" + vw[0] + ".png"})
