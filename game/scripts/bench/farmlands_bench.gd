@@ -19,7 +19,7 @@ const VIEWS := [
 	["factory", -4.0, -1.6, -50.0, 0.1, 0.06, "the factory yard from the gate"],
 	["relay", 87.0, -1.6, 21.0, -1.0, -0.02, "the relay camp on the east ridge"],
 	["evac", -87.9, -1.7, 123.1, -2.11, -0.12, "the evac field"],
-	["wheat_40m", -16.0, -1.55, 148.0, -1.62, -0.06, "the wheat field by the drop from 40 m"],
+	["wheat_40m", 34.0, -1.55, 92.0, 3.14, -0.07, "the wheat field by the drop from 40 m"],
 	["corn", -6.0, -1.55, 18.0, 0.15, -0.1, "standing in the maize north of the village"],
 	["cabbage", -68.0, -1.55, 84.0, 0.9, -0.3, "the cabbage field west of the village"],
 	["border", -150.0, -1.6, 70.0, 1.9, 0.04, "the west woods: wooded hills, the far mountains, no wall"],

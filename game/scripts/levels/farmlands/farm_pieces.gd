@@ -12,7 +12,7 @@ extends RefCounted
 const BAKED := 0.02
 ## palette cells: [display colour, surface class] (classes: data/surfaces.json)
 const CELLS := [
-	["#3F6B2E", 7], ["#557F36", 7], ["#6E9442", 7], ["#D2B055", 5], ["#E8D27E", 5], ["#B08E44", 5], ["#5E8E35", 7], ["#86A947", 7],
+	["#3F6B2E", 7], ["#557F36", 7], ["#6E9442", 7], ["#DDB956", 5], ["#F0DA86", 5], ["#C4A24E", 5], ["#5E8E35", 7], ["#86A947", 7],
 	["#CDB86A", 7], ["#86AE5E", 7], ["#B3CF86", 7], ["#4F7A3E", 7], ["#9A4F3A", 9], ["#7A3F2F", 9], ["#B8B2A2", 8], ["#8A8474", 8],
 	["#A7A398", 1], ["#7E7A70", 1], ["#4A4E55", 2], ["#8C939A", 2], ["#8E5634", 3], ["#8A6440", 4], ["#5E4330", 4], ["#E8E6DF", 0],
 	["#B8443A", 0], ["#D9C27A", 7], ["#7D9A4A", 7], ["#A08A55", 7], ["#6E5038", 6], ["#5B412D", 6], ["#E39A2C", 0], ["#2A2A30", 2],
@@ -309,16 +309,31 @@ static func _leaf(B: Mesher, f0: Vector3, f1: Vector3, mid: Vector3, tip: Vector
 	B.part_end(false, false)
 
 
+## a leaf ribbon along the points, half widths w (across: side), seen from both sides
+static func _ribbon(B: Mesher, pts: Array, side: Vector3, w: Array, cell: int) -> void:
+	B.part_begin(Vector3.ZERO, 0)
+	for k in pts.size() - 1:
+		var a0: Vector3 = pts[k] - side * float(w[k])
+		var a1: Vector3 = pts[k] + side * float(w[k])
+		var b0: Vector3 = pts[k + 1] - side * float(w[k + 1])
+		var b1: Vector3 = pts[k + 1] + side * float(w[k + 1])
+		B.tri(a0, a1, b1, cell, false)
+		B.tri(a0, b1, b0, cell, false)
+		B.tri(a0, b1, a1, cell, false)
+		B.tri(a0, b0, b1, cell, false)
+	B.part_end(false, false)
+
+
 # ripe wheat: a clump of stalks (golden stems, a leaf or two low down) each carrying an ear of grain
 static func _wheat_clump(B: Mesher, rng: RandomNumberGenerator) -> void:
-	for k in 7:
-		var a := Vector3(rng.randf_range(-0.13, 0.13), -0.02, rng.randf_range(-0.13, 0.13))
+	for k in 8:
+		var a := Vector3(rng.randf_range(-0.14, 0.14), -0.02, rng.randf_range(-0.14, 0.14))
 		var h := rng.randf_range(0.82, 1.0)
 		var lean := Vector3(rng.randf_range(-0.09, 0.09), 0.0, rng.randf_range(-0.09, 0.09))
 		var top := a + Vector3(0, h, 0) + lean
 		_spike(B, a, top, 0.012, [5, 3, 5][k % 3], rng.randf() * TAU)
 		var ax := (top - a).normalized() + Vector3(lean.x, 0, lean.z) * 1.5
-		_grain(B, top + ax.normalized() * 0.05, ax, 0.15, 0.026, [3, 4, 3, 25][k % 4], 5, rng.randf() * TAU)
+		_grain(B, top + ax.normalized() * 0.07, ax, 0.2, 0.036, [3, 4, 3, 25][k % 4], 3, rng.randf() * TAU)
 	for k in 2:
 		var a2 := Vector3(rng.randf_range(-0.1, 0.1), 0.02, rng.randf_range(-0.1, 0.1))
 		var d := Vector2.from_angle(rng.randf() * TAU)
@@ -335,7 +350,8 @@ static func _corn_plant(B: Mesher, rng: RandomNumberGenerator) -> void:
 		var d := Vector2.from_angle(k * 2.4 + rng.randf_range(-0.4, 0.4))
 		var L := rng.randf_range(0.5, 0.7) * (1.0 - k * 0.08)
 		var f := Vector3(top.x * y / h, y, top.z * y / h)
-		_leaf(B, f, f + Vector3(0, 0.1, 0), f + Vector3(d.x * L * 0.5, 0.28, d.y * L * 0.5), f + Vector3(d.x * L, 0.05, d.y * L), [6, 7, 11][k % 3])
+		_ribbon(B, [f, f + Vector3(d.x * L * 0.35, 0.22, d.y * L * 0.35), f + Vector3(d.x * L * 0.7, 0.2, d.y * L * 0.7), f + Vector3(d.x * L, -0.02, d.y * L)],
+			Vector3(-d.y, 0.0, d.x), [0.035, 0.05, 0.04, 0.005], [6, 7, 11][k % 3])
 	for k in 3:
 		var d2 := Vector2.from_angle(k * 2.1)
 		_spike(B, top - Vector3(0, 0.05, 0), top + Vector3(d2.x * 0.12, 0.28, d2.y * 0.12), 0.012, 8)

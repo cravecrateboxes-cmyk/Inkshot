@@ -416,9 +416,6 @@ func _run(run: Dictionary) -> void:
 				res["corpse_n"] += 1
 			else:
 				res["corpse_missing"] = int(res.get("corpse_missing", 0)) + 1
-		if out_dir != "" and not headless and shot_i < shots.size() and int(shots[shot_i]["frame"]) == int(fr["f"]):
-			await _shoot(spec, shots[shot_i])
-			shot_i += 1
 	# events
 	var rev: Array = run["tail"]["ev"]
 	res["events_ref"] = rev.size(); res["events_gd"] = _ev.size()
@@ -450,6 +447,18 @@ func _run(run: Dictionary) -> void:
 	if not ok:
 		fails += 1
 	report.append(res)
+	# pictures: enemies_ref.js draws them in a second run of the same spec (pass 2), after the numbers. That run starts
+	# from what pass 1 left behind: the robot's colourway is set and the trooper rig and its materials exist, so three.js
+	# draws no UUID random numbers there (pass 1 of a type's first run drew hundreds), and the wheels roll on from pass
+	# 1. The pictures are made from the same kind of second run here.
+	if out_dir != "" and not headless and not shots.is_empty():
+		var r2 := _begin(spec, {"tv0": r.trVariant if r.trVariant >= 0 else null, "rn": 0, "rn0": 0})
+		var f := 0
+		for sh: Dictionary in shots:
+			while f < int(sh["frame"]):
+				_step(spec, r2)
+				f += 1
+			await _shoot(spec, sh)
 	print("%-20s %s frames %d labels!= %d (first %d %s) sim %s parts %s (n %d, missing %d %s) bones %s (n %d) corpse %s (n %d) events %d/%d err %s mism %d %s%s" % [
 		spec["name"], "ok  " if ok else "DIFF", frames.size(), res["label_mismatch"], res["first_label_mismatch"], res.get("first_labels", ""), _e(sim), _e(res["part_err"]), res["part_n"], res["part_missing"],
 		res.get("part_missing_first", ""), _e(res["bone_err"]), res["bone_n"], _e(res["corpse_err"]), res["corpse_n"], res["events_gd"], res["events_ref"], _e(res["event_err"]), res["event_mismatch"],
