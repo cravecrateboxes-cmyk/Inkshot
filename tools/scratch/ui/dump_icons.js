@@ -1,0 +1,16 @@
+const fs = require('fs'), vm = require('vm');
+const SRC = '/home/user/inkbolt_/Source/src/';
+const window = { IB: {} };
+const ctx = vm.createContext({ window, console });
+vm.runInContext(fs.readFileSync(SRC + 'ui/skillicons.js', 'utf8'), ctx);
+const SI = window.IB.SkillIcons;
+console.log(Object.keys(SI));
+const src = fs.readFileSync(SRC + 'ui/skillicons.js', 'utf8');
+const keys = [...src.matchAll(/^\s{4}(\w+): function \(\)/gm)].map(m => m[1]);
+const out = {};
+keys.forEach(k => { out[k] = SI.svg(k); });
+out['?'] = SI.svg('__unknown__');
+fs.mkdirSync('/home/user/inkshot/game/data/ui', { recursive: true });
+console.log(keys.length, keys.join(' '));
+console.log(out.bolt.slice(0, 300));
+fs.writeFileSync(process.argv[2], JSON.stringify(out, null, 1));

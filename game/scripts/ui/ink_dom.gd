@@ -179,7 +179,9 @@ func _make_layer(e: Dictionary, parent_layer: int) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/ui/homography.gdshader")
 		holder.material = mat
-		parent.add_child(holder)
+		var xn := Node2D.new()
+		parent.add_child(xn)
+		xn.add_child(holder)
 		var vp := SubViewport.new()
 		vp.transparent_bg = true
 		vp.disable_3d = true
@@ -199,7 +201,7 @@ func _make_layer(e: Dictionary, parent_layer: int) -> void:
 		mat.set_shader_parameter("u_inv", H.inverse())
 		mat.set_shader_parameter("u_origin", bb.position)
 		mat.set_shader_parameter("u_box", Vector3(MARGIN, l.size.x, l.size.y))
-		layer_roots[i] = {"kind": "persp", "node": holder, "content": content, "vp": vp, "origin": org, "inv": H.inverse(), "mat": mat}
+		layer_roots[i] = {"kind": "persp", "node": holder, "content": content, "vp": vp, "origin": org, "inv": H.inverse(), "mat": mat, "xn": xn}
 	else:
 		var pane := Painter.new()
 		pane.dom = self
@@ -209,8 +211,10 @@ func _make_layer(e: Dictionary, parent_layer: int) -> void:
 		pane.position = l.position - porg
 		pane.size = l.size
 		pane.origin = l.position
-		parent.add_child(pane)
-		layer_roots[i] = {"kind": "clip", "node": pane, "content": pane, "origin": l.position}
+		var xn2 := Node2D.new()
+		parent.add_child(xn2)
+		xn2.add_child(pane)
+		layer_roots[i] = {"kind": "clip", "node": pane, "content": pane, "origin": l.position, "xn": xn2}
 
 
 ## the projective map of a 3D-transformed element: its own box coordinates -> page coordinates (x, y, w).
@@ -314,12 +318,21 @@ func _paint_layer(ci: CanvasItem, root_i: int, org: Vector2) -> void:
 func _paint(ci: CanvasItem, i: int, xf: Transform2D, alpha: float, org: Vector2, layer: int, ctx: Dictionary) -> void:
 	var e: Dictionary = els[i]
 	if e.get("hide", false):
+		if _layer_of[i] == i and i != layer:
+			(layer_roots[i]["node"] as CanvasItem).visible = false
 		return
 	if _layer_of[i] != layer and i != layer:
 		# another layer's root: its own node paints it
 		if _layer_of[i] == i:
 			var L: Dictionary = layer_roots[i]
 			(L["node"] as CanvasItem).visible = e.get("vis", 1) != 0
+			# the 2D transforms of the ancestors (and a clip pane's own) carry the whole layer
+			var t := xf
+			var m0: Variant = e.get("_m")
+			if L["kind"] == "clip" and m0 is Transform2D:
+				var o0: Vector2 = Vector2(float(e["l"][0]) - org.x, float(e["l"][1]) - org.y) + (e.get("_o", Vector2.ZERO) as Vector2)
+				t = xf * Transform2D(0.0, o0) * (m0 as Transform2D) * Transform2D(0.0, -o0)
+			(L["xn"] as Node2D).transform = t
 			if L["kind"] == "persp":
 				(L["mat"] as ShaderMaterial).set_shader_parameter("u_alpha", 1.0)
 		return

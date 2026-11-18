@@ -759,10 +759,16 @@ static func box(ci: CanvasItem, r: Rect2, s: Dictionary, alpha := 1.0, opt := {}
 			var rr := r.grow(d2["spread"])
 			rr.position += Vector2(d2["x"], d2["y"])
 			var op := round_rect(rr, rad + d2["spread"] if rad > 0.0 else 0.0)
+			var moved: bool = d2["x"] != 0.0 or d2["y"] != 0.0
+			# CSS never paints an outer shadow under its own box
 			if d2["blur"] > 0.0:
-				_soft(ci, op, {"c": d2["c"], "x": 0.0, "y": 0.0, "blur": d2["blur"]}, alpha)
+				_glow(ci, r, rad, d2, alpha, main)
+			elif not moved and d2["spread"] > 0.0 and op.size() == main.size():
+				ring(ci, op, main, _a(d2["c"], alpha), _a(d2["c"], alpha))
 			else:
-				fill(ci, op, _a(d2["c"], alpha))
+				for band: Rect2 in _bands(r, rr):
+					for piece: PackedVector2Array in Geometry2D.intersect_polygons(op, PackedVector2Array([band.position, Vector2(band.end.x, band.position.y), band.end, Vector2(band.position.x, band.end.y)])):
+						fill(ci, piece, _a(d2["c"], alpha))
 	# background
 	var bc := color(s.get("backgroundColor", "transparent"))
 	if hole.size() == main.size() and hole.size() > 2:
@@ -835,6 +841,80 @@ static func box(ci: CanvasItem, r: Rect2, s: Dictionary, alpha := 1.0, opt := {}
 		var oo := px(s.get("outlineOffset", 0))
 		var oc := _a(color(s.get("outlineColor", "")), alpha)
 		ring(ci, round_rect(r.grow(oo + ow), 0.0), round_rect(r.grow(oo), 0.0), oc, oc)
+
+
+## the four bands round a box that a shadow rectangle can show in (top, bottom, left, right of the box)
+static func _bands(r: Rect2, sh: Rect2) -> Array:
+	var u := r.merge(sh).grow(2.0)
+	var out: Array = []
+	if u.position.y < r.position.y:
+		out.append(Rect2(u.position.x, u.position.y, u.size.x, r.position.y - u.position.y))
+	if u.end.y > r.end.y:
+		out.append(Rect2(u.position.x, r.end.y, u.size.x, u.end.y - r.end.y))
+	if u.position.x < r.position.x:
+		out.append(Rect2(u.position.x, r.position.y, r.position.x - u.position.x, r.size.y))
+	if u.end.x > r.end.x:
+		out.append(Rect2(r.end.x, r.position.y, u.end.x - r.end.x, r.size.y))
+	return out
+
+
+## Gaussian coverage of a blurred edge at signed distance d from the shape's edge (d < 0 inside); CSS blur b = 2 sigma
+static func _edge(d: float, blur: float) -> float:
+	var x := d / maxf(0.001, blur * 0.5 * 1.41421356)
+	# erf approximation (Abramowitz-Stegun 7.1.26)
+	var t := 1.0 / (1.0 + 0.3275911 * absf(x))
+	var y := 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-x * x)
+	var erf := y if x >= 0.0 else -y
+	return 0.5 * (1.0 - erf)
+
+
+## a blurred outer box-shadow: the Gaussian-edged shadow rectangle, painted only round the box (never under it)
+static func _glow(ci: CanvasItem, r: Rect2, rad: float, d: Dictionary, alpha: float, _box_outline: PackedVector2Array) -> void:
+	var c: Color = _a(d["c"], alpha)
+	var blur: float = d["blur"]
+	var sp: float = d["spread"]
+	var rr := r.grow(sp)
+	rr.position += Vector2(d["x"], d["y"])
+	var outer := rr.grow(blur * 1.2)
+	for band: Rect2 in _bands(r, outer):
+		var vis := band.intersection(outer)
+		if vis.size.x <= 0.0 or vis.size.y <= 0.0:
+			continue
+		_soft_rect(ci, rr, rad + sp if rad > 0.0 else 0.0, blur, c, vis)
+
+
+## the Gaussian-edged rectangle `rr`, painted only inside `vis` (a mesh sampled across and along)
+static func _soft_rect(ci: CanvasItem, rr: Rect2, _rad: float, blur: float, c: Color, vis: Rect2) -> void:
+	var xs := _cuts(vis.position.x, vis.end.x, rr.position.x, rr.end.x, blur)
+	var ys := _cuts(vis.position.y, vis.end.y, rr.position.y, rr.end.y, blur)
+	var nx := xs.size()
+	var ny := ys.size()
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for y: float in ys:
+		var ay := _edge(rr.position.y - y, blur) * _edge(y - rr.end.y, blur)
+		for x: float in xs:
+			pts.append(Vector2(x, y))
+			cols.append(_a(c, _edge(rr.position.x - x, blur) * _edge(x - rr.end.x, blur) * ay))
+	for j in ny - 1:
+		for i in nx - 1:
+			var a := j * nx + i
+			idx.append_array(PackedInt32Array([a, a + 1, a + nx + 1, a, a + nx + 1, a + nx]))
+	if idx.size() >= 3:
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
+
+
+## sample positions over [a, b]: dense across the blurred edges at e0 and e1, sparse elsewhere
+static func _cuts(a: float, b: float, e0: float, e1: float, blur: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([a, b])
+	for e: float in [e0, e1]:
+		for k in range(-5, 6):
+			var v := e + blur * 1.2 * float(k) / 5.0
+			if v > a and v < b:
+				out.append(v)
+	out.sort()
+	return out
 
 
 static func _a(c: Color, a: float) -> Color:

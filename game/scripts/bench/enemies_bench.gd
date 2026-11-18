@@ -252,6 +252,7 @@ func _run(run: Dictionary) -> void:
 	var shot_i := 0
 	var T: EnemyAI.TypeRec = ai.types[r.type]
 	var is_tr: bool = ai.rig != null and ai.rig.ready and ai.rig.TYPES.has(r.type)
+	var trace := _arg("trace", "") != ""
 	for fr: Dictionary in frames:
 		_step(spec, r)
 		var lab := (r.state + ((":" + r.act) if r.act != "" else "")) if r.on else "dead"
@@ -309,6 +310,8 @@ func _run(run: Dictionary) -> void:
 					var e := Vector3(float(a[0]), float(a[1]), float(a[2])).distance_to(wp)
 					res["bone_err"] = maxf(res["bone_err"], e)
 					res["bone_n"] += 1
+					if trace and e > 0.01:
+						print("  f%d %s %s err %.3f ref %s here %s  w %s os %s" % [int(fr["f"]), lab, bn, e, str(a), str(wp), str(R.w), str(R.os.clip.name if R.os != null else "-")])
 					var ph := "live" if r.on else "dying"
 					res["bone_err_" + ph] = maxf(res.get("bone_err_" + ph, 0.0), e)
 			else:

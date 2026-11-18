@@ -213,7 +213,7 @@ func t_ranged() -> void:
 			ok(g >= float(gap[t]) - 1e-6 and g <= float(gap[t]) + 0.0334, "%s shot spacing %.3f s (code: %.2f s)" % [t, g, gap[t]])
 		near(fs[0]["dmg"], float(def["damage"]), 1e-9, t + " damage per round")
 		near(fs[0]["speed"], float(def["boltSpeed"]), 1e-9, t + " round speed")
-		var to_pl := (Vector3(0, 1.15, 0) - fs[0]["pos"]).normalized()
+		var to_pl: Vector3 = (Vector3(0, 1.15, 0) - fs[0]["pos"]).normalized()
 		ok((fs[0]["dir"] as Vector3).normalized().dot(to_pl) > 0.995, t + " first round is aimed at the player's chest")
 		ok((fs[0]["pos"] as Vector3).distance_to(Vector3(r.x, r.y + 0.8, r.z)) < 1.6, t + " round leaves from its muzzle")
 	# Grenadier: one 40 mm grenade per volley on an arc; Rocket Soldier: rockets from the launcher
