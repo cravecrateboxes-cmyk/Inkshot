@@ -5,7 +5,7 @@ extends Node3D
 ## kind: "item" (a rolled gear item), "gun" ({id, tier}) or "gems" ({n}).
 
 ## beam height / alpha / width per rarity (drops.js BEAM)
-const BEAM := {"common": [2.4, 0.22, 0.09], "rare": [4.5, 0.3, 0.11], "epic": [7.0, 0.36, 0.13], "legendary": [11.0, 0.44, 0.16]}
+const BEAM := {"common": [2.4, 0.12, 0.05], "rare": [4.5, 0.16, 0.06], "epic": [7.0, 0.2, 0.07], "legendary": [11.0, 0.26, 0.09]}
 const GEM_COL := Color(0.31, 0.839, 1.0)
 
 var kind := "item"

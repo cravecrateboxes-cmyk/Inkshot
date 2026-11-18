@@ -29,9 +29,11 @@ var cores_left := 3
 var relay_done := false
 var kills := 0
 var timer := 0.0
-var hud: Label
-var obj_label: Label
-var banner: Label
+var hud: InkHud                 ## scripts/ui/hud.gd (Inkbolt HUD)
+var loot: LootManager           ## scripts/loot/loot_manager.gd (XP, drops, pickups, gear)
+var profile: InkProfile         ## persistent progress (user://inkshot_save.json)
+var kit: FieldKit               ## scripts/ui/field_kit.gd (TAB)
+var shot_mode := false
 var evac_marker: Node3D
 var mat_block: StandardMaterial3D
 var mat_wood: StandardMaterial3D
@@ -65,7 +67,20 @@ func _ready() -> void:
 	cards.picked.connect(func(c): CARDS.apply(c, player); _toast("CARD: " + String(c.name)))
 	_bake_nav()
 	_spawn_enemies()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			shot_mode = true
+	profile = InkProfile.new(not shot_mode)
+	profile.load_or_new()
+	if shot_mode and OS.get_cmdline_user_args().has("--demo"):
+		_demo_profile()
 	player = PLAYER.instantiate()
+	player.player_level = profile.level()
+	var ids: Array[String] = []
+	for id in profile.loadout():
+		ids.append(str(id))
+	ids.append_array(["frag", "dagger"])
+	player.start_weapons = ids
 	add_child(player)
 	player.global_position = _ground(DROP) + Vector3.UP * 0.5
 	player.spawn_point = player.global_position
@@ -361,8 +376,10 @@ func _on_reinforce(level: int) -> void:
 	_toast("ALARM %d: HARDLINE DROPSHIP INBOUND" % level)
 
 
-func _on_enemy_died(_e: Node) -> void:
+func _on_enemy_died(e: Node) -> void:
 	kills += 1
+	profile.slot["stats"]["kills"] = int(profile.slot["stats"]["kills"]) + 1
+	loot.on_enemy_died(e)
 	if cards.has("wall_ace") and player.state == "wallrun":
 		player.weapons.grenades += 1
 		_toast("WALL ACE: +1 grenade")
@@ -454,79 +471,71 @@ func _process(dt: float) -> void:
 
 func _complete() -> void:
 	stage = "done"
+	loot.award_clear()
 	_toast("OPERATION COMPLETE\nTime %d:%02d   Kills %d   Cards %d\nF5 to play again" % [int(timer) / 60, int(timer) % 60, kills, cards.owned.size()], 9999.0)
 
 
-# ---------------------------------------------------------------- HUD (placeholder until the Inkbolt HUD port)
+# ---------------------------------------------------------------- HUD (scripts/ui/hud.gd, field kit, loot)
 
 func _hud() -> void:
-	var cl := CanvasLayer.new()
-	add_child(cl)
-	hud = Label.new()
-	hud.position = Vector2(24, 20)
-	_style(hud, 22)
-	cl.add_child(hud)
-	obj_label = Label.new()
-	obj_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	obj_label.position = Vector2(-520, 20)
-	obj_label.custom_minimum_size.x = 500
-	obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_style(obj_label, 22)
-	cl.add_child(obj_label)
-	banner = Label.new()
-	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	banner.position = Vector2(-500, 150)
-	banner.custom_minimum_size.x = 1000
-	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style(banner, 34)
-	cl.add_child(banner)
-	var cross := Label.new()
-	cross.text = "+"
-	cross.set_anchors_preset(Control.PRESET_CENTER)
-	cross.position -= Vector2(8, 18)
-	_style(cross, 28)
-	cl.add_child(cross)
-	var help := Label.new()
-	help.text = "LMB fire  RMB aim  R reload  1-3 guns  G grenade  V melee  Q grapple  B call BOLT  [ ] all guns  F5 restart  F8 feedback"
-	help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	help.position = Vector2(24, -40)
-	_style(help, 17)
-	cl.add_child(help)
+	hud = InkHud.new()
+	add_child(hud)
+	loot = LootManager.new()
+	add_child(loot)
+	loot.setup(player, hud, profile)
+	hud.bind(player, alarm, bolt, loot)
+	hud.set_zone("Farmlands")
+	kit = FieldKit.new()
+	add_child(kit)
+	kit.bind(loot, player, hud)
+	player.downed.connect(func(): profile.slot["stats"]["deaths"] = int(profile.slot["stats"]["deaths"]) + 1)
 
-
-func _style(l: Label, size: int) -> void:
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
-
-
-var toast_t := 0.0
 
 func _toast(text: String, t := 3.5) -> void:
-	if banner:
-		banner.text = text
-	toast_t = t
+	if hud:
+		hud.toast(text, t)
 
 
 func _update_hud() -> void:
-	var w: Node = player.weapons
-	var wd: Dictionary = w.def()
-	var ammo := "%d / %d" % [w.mag(), w.reserve()] if w.override_def.is_empty() else "inf"
-	var bolt_txt := "PILOTING %ds" % int(bolt.active) if bolt.active > 0.0 else ("READY: press B" if bolt.meter >= 1.0 else "%d%%" % int(bolt.meter * 100))
-	hud.text = "HP %d / %d\n%s   %s\nGRENADES %d\nBOLT %s\nALARM %s%s" % [player.hp, player.max_hp, String(wd.get("name", "")), ammo,
-		w.grenades, bolt_txt, "■".repeat(alarm.level) + "□".repeat(alarm.cap() - alarm.level), "  (relay down)" if relay_done else ""]
 	var lines := []
 	if stage == "approach":
-		lines.append("DESTROY THE FACTORY POWER CORES  %d/3" % (3 - cores_left))
+		lines.append("Destroy the factory power cores  %d/3" % (3 - cores_left))
 		if not relay_done:
 			lines.append("Optional: destroy the radio relay (east ridge)")
 	elif stage == "evac":
-		lines.append("REACH THE EVAC POINT (green beam, south-west)")
-	lines.append("%d:%02d" % [int(timer) / 60, int(timer) % 60])
-	obj_label.text = "\n".join(lines)
-	toast_t -= get_process_delta_time()
-	if toast_t <= 0.0:
-		banner.text = ""
+		lines.append("Reach the evac point (green beam, south-west)")
+	hud.set_objective(lines)
+	hud.set_timer(timer)
+	profile.slot["stats"]["time"] = float(profile.slot["stats"]["time"]) + (get_process_delta_time() if stage != "done" else 0.0)
+
+
+## Screenshot demo: a levelled profile with gear, guns and a loot drop in front of the player.
+func _demo_profile() -> void:
+	profile.slot["xp"] = InkSkills.xp_for_level(10.0) + 140
+	profile.sync_progress()
+	profile.slot["gems"] = 265
+	for g in [["handcannon", "green"], ["buzz", "blue"], ["triplet", "purple"], ["twintap", "gray"]]:
+		profile.slot["arsenal"].append(g[0])
+		profile.slot["gunTier"][g[0]] = g[1]
+		profile.slot["gunLevel"][g[0]] = 7.0
+	profile.slot["loadout"] = ["rivet", "buzz", "pip"]
+	profile.slot["gunTier"]["buzz"] = "blue"
+	profile.slot["skills"] = {"overload": 2, "heavyink": 1, "rapid": 1}
+	var rng := InkRng.mulberry32(7)
+	var g: Dictionary = profile.gear()
+	for t in [["shield", "rare"], ["shield", "epic"], ["armor", "rare"], ["grip", "common"], ["scope", "rare"], ["mag", "epic"], ["acid", "legendary"], ["shock", "rare"], ["grip", "epic"]]:
+		var it: Dictionary = InkLoot.make_item(t[0], t[1], 10.0, rng)
+		InkLoot.add_item(g, it, 40.0)
+	InkLoot.equip_worn(g, "shield", g["inv"][0]["id"])
+	InkLoot.equip_worn(g, "armor", g["inv"][2]["id"])
+	InkLoot.attach(g, "rivet", InkData.weapons()["rivet"], g["inv"][4]["id"])
+	InkLoot.attach(g, "rivet", InkData.weapons()["rivet"], g["inv"][3]["id"])
+	g["found"] = 9
+	g["starter"] = true
+	g["starterVest"] = true
+	profile.slot["stats"]["kills"] = 61
+	profile.slot["stats"]["deaths"] = 3
+	profile.slot["stats"]["time"] = 1260
 
 
 # ---------------------------------------------------------------- screenshot helper
@@ -547,5 +556,41 @@ func _shot(path: String) -> void:
 	player.set_physics_process(false)
 	for i in 40:
 		await get_tree().process_frame
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.has("--demo"):
+		_demo_scene()
+		for i in 6:
+			await get_tree().process_frame
+	if args.has("--fieldkit"):
+		var tab := 0
+		for a in args:
+			if a.begins_with("--tab="):
+				tab = int(a.substr(6))
+		kit.open(tab)
+		for i in 12:
+			await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
 	get_tree().quit()
+
+
+## Shot helper: HUD state worth looking at (a drop to pick up, a hit, a toast, XP).
+func _demo_scene() -> void:
+	var fwd: Vector3 = -player.global_transform.basis.z
+	var base: Vector3 = player.global_position + fwd * 1.3
+	var rng := InkRng.mulberry32(3)
+	var it: Dictionary = InkLoot.make_item("shield", "epic", 10.0, rng)
+	loot.drop_item(it, base)
+	for pk in get_tree().get_nodes_in_group("loot_pickups"):
+		pk.arm = 0.0
+	player.take_damage(34.0, null)
+	player.since_hit = 0.0
+	hud.hit_marker("hit")
+	hud.xp_gain(60)
+	hud.ticker("+12 gems", "ammo")
+	hud.ticker("Tin Cell · Shield equipped", "gear")
+	hud.kill_feed("Rifle", "Hardline Soldier", 4)
+	hud.toast("RELAY DOWN: alarm capped at level 1", 30.0)
+	alarm.relay_alive = false
+	alarm.level = 1
+	alarm.meter = 0.4
+	bolt.meter = 0.62

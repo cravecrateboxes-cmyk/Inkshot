@@ -406,5 +406,10 @@ static func gear_glyph(ci: CanvasItem, type: String, c: Vector2, sz: float, col:
 			ci.draw_circle(c, sz * 0.14, col)
 		"mag":
 			glyph(ci, "mag", c, sz, col)
+		"lock":
+			glyph(ci, "lock", c, sz, col)
+		"plus":
+			ci.draw_line(c + Vector2(-sz * 0.4, 0), c + Vector2(sz * 0.4, 0), col, maxf(3.0, sz * 0.14))
+			ci.draw_line(c + Vector2(0, -sz * 0.4), c + Vector2(0, sz * 0.4), col, maxf(3.0, sz * 0.14))
 		_:
 			glyph(ci, "dmg", c, sz, col)

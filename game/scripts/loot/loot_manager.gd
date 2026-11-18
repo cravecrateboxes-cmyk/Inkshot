@@ -134,6 +134,16 @@ func on_enemy_died(e: Node) -> void:
 	hud.gems_changed()
 
 
+## Operation complete: Inkbolt's level-clear XP (InkSkills.clear_xp).
+func award_clear() -> void:
+	var xp: int = InkSkills.clear_xp(float(map_level()))
+	hud.xp_gain(xp)
+	var up: int = profile.add_xp(xp)
+	profile.save()
+	if up > 0:
+		_on_level_up(up)
+
+
 func _on_level_up(lv: int) -> void:
 	refresh_gear()
 	var sub: String = "+1 skill point · TAB"

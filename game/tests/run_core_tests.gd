@@ -17,6 +17,7 @@ var _verbose: bool = false
 
 func _init() -> void:
 	_verbose = OS.get_cmdline_user_args().has("--verbose")
+	InkData.parity_mode = true
 	_classes = {
 		"rng": InkRng, "damage": InkDamage, "loot": InkLoot, "gems": InkGems, "gunlevel": InkGunLevel, "gunskins": InkGunSkins,
 		"loadout": InkLoadout, "skills": InkSkills, "upgrades": InkUpgrades, "saves": InkSaves, "data": InkData,

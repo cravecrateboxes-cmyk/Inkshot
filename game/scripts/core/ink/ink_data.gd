@@ -110,7 +110,18 @@ static func xp_table() -> Dictionary:
 static func loadout_rules() -> Dictionary:
 	return _load("skills")["LOADOUT_RULES"]
 
+## Inkshot rank titles (military, data/inkshot/ranks.json) replace Inkbolt's junk-themed ones in the game UI.
+## inkbolt_rank_titles() keeps the original table for the parity tests.
+static var parity_mode := false   ## the core parity tests set this to compare against Inkbolt's titles
+
 static func rank_titles() -> Array:
+	if not parity_mode and FileAccess.file_exists("res://data/inkshot/ranks.json"):
+		var f := FileAccess.open("res://data/inkshot/ranks.json", FileAccess.READ)
+		var d: Dictionary = JSON.parse_string(f.get_as_text())
+		return d["RANK_TITLES"]
+	return inkbolt_rank_titles()
+
+static func inkbolt_rank_titles() -> Array:
 	return _load("skills")["RANK_TITLES"]
 
 ## IB.XP.need(n): total XP to reach LV n.

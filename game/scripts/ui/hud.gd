@@ -591,10 +591,12 @@ func _p_bottom_left(c: Control) -> void:
 		var frac: float = 1.0 if span <= 0.0 else clampf(xp_disp / span, 0.0, 1.0)
 		c.draw_rect(Rect2(br.position, Vector2(br.size.x * frac, 4)), InkUI.OR)
 		var txt: String = "MAX" if span <= 0.0 else "%d/%d XP" % [int(float(pg["into"])), int(span)]
-		InkUI.text(c, InkUI.font("bc6", 1), 14, Vector2(x0 + cw, y_xp + 12), txt, InkUI.OR if span <= 0.0 else InkUI.DIM, 1, 2)
+		var gcol: Color = InkUI.OR if span <= 0.0 else InkUI.DIM
 		if xp_gain_t > 0.0:
-			var ga: float = clampf(xp_gain_t / 0.5, 0.0, 1.0)
-			InkUI.text(c, InkUI.font("bc6", 1), 16, Vector2(x0 + cw + 14, y_xp + 12 - (1.4 - xp_gain_t) * 6.0), "+%d XP" % xp_gain_n, Color(InkUI.OR, ga), 0, 2)
+			txt = "+%d XP" % xp_gain_n
+			gcol = InkUI.OR
+			c.draw_rect(Rect2(br.position, Vector2(br.size.x * frac, 4)), Color(1, 1, 1, clampf(xp_gain_t / 0.9, 0.0, 1.0)))
+		InkUI.text(c, InkUI.font("bc6", 1), 15 if xp_gain_t > 0.0 else 14, Vector2(x0 + cw, y_xp + 12), txt, gcol, 1, 2)
 	# ability diamonds
 	var w: Node = player.weapons
 	var ax: float = x0 + cw + 52.0
@@ -751,7 +753,7 @@ func _p_banner(c: Control) -> void:
 	var line: Color = Color(0.957, 0.969, 0.984, 0.85 * a)
 	var x0: float = cx - tw * 0.5 - 44.0
 	c.draw_rect(Rect2(x0, y - 2, tw + 88.0, 2), line)
-	InkUI.text(c, f, sz, Vector2(cx, y + sz * 0.86 + 4.0), banner_title.to_upper(), Color(col, a), 2, 3, Color(InkUI.INK, a))
+	InkUI.text(c, f, sz, Vector2(cx, y + sz * 0.86 + 4.0), banner_title.to_upper(), Color(col, a), 2, 5, Color(InkUI.INK, a))
 	c.draw_rect(Rect2(x0, y + sz + 12.0, tw + 88.0, 2), line)
 	if banner_sub != "":
 		InkUI.text(c, InkUI.font("bc6", 3), 20, Vector2(cx, y + sz + 42.0), banner_sub.to_upper(), Color(InkUI.DIM, a), 2, 2, Color(InkUI.INK, a))
