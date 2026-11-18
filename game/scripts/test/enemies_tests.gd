@@ -12,7 +12,8 @@ class Proj:
 	var ev: Array = []
 	var t := [0]
 	func fire(x: float, y: float, z: float, dx: float, dy: float, dz: float, speed: float, dmg: float, src: Variant, vs: int) -> Dictionary:
-		ev.append({"k": "fire", "f": t[0], "speed": speed, "dmg": dmg, "type": src.type, "slot": src.slot, "dir": Vector3(dx, dy, dz), "pos": Vector3(x, y, z)})
+		ev.append({"k": "fire", "f": t[0], "speed": speed, "dmg": dmg, "type": src.type, "slot": src.slot, "dir": Vector3(dx, dy, dz), "pos": Vector3(x, y, z),
+			"src": Vector3(src.x, src.y, src.z)})
 		return {"dmg": dmg, "kind": ""}
 	func explode(x: float, y: float, z: float, R: float, D: float, Dr: float, src: Variant = null) -> void:
 		ev.append({"k": "explode", "f": t[0], "R": R, "D": D, "Dr": Dr, "pos": Vector3(x, y, z), "type": str(src.get("type")) if src != null else ""})
@@ -131,9 +132,12 @@ func t_spawn() -> void:
 		ok(r != null and r.state == "spawn" and absf(r.hp - float(E[t]["hp"])) < 1e-9, t + " spawns with the table's level-1 health")
 		step(56)
 		ok(r.state == "spawn", t + " still hopping out at 0.93 s")
-		step(2)
+		# checked on the landing frame: from the next frame on a Jet Trooper drifts on its figure-8 (jets.js tickJet, r.f8)
+		var n_land := 0
+		while r.state == "spawn" and n_land < 2:
+			step(); n_land += 1
 		ok(r.state == "alert" and absf(r.x) < 1e-9 and absf(r.z - 1.5) < 1e-9, t + " lands on its target spot after 0.95 s and is alert (active zone)")
-		step(25)
+		step(27 - n_land)
 		ok(r.state == ai.VIS[t]["home"] or r.state == "windup", t + " goes to its home state 0.4 s later: " + r.state)
 
 
@@ -145,13 +149,15 @@ func t_senses() -> void:
 		var a := place(t, 0.0, -24.0, "idle")
 		var b := place(t, 30.0, -26.5, "idle")
 		b.yaw = atan2(-30.0, 26.5)
-		a.wanderT = 9.0; b.wanderT = 9.0
+		# idle robots wander to (wx, wz) (ai.js 'idle'); park the wander goal on the robot so only sight is tested
+		a.wanderT = 9.0; b.wanderT = 9.0; a.wx = a.x; a.wz = a.z; b.wx = b.x; b.wz = b.z
 		step(20)
 		ok(a.state != "idle", t + " notices the player at 24 m in front of it")
 		ok(b.state == "idle", t + " does not see past 25 m (39 m away)")
 		reset(); zone_on = -1
 		var c := place(t, 0.0, -10.0, "idle")
 		c.yaw += PI; c.wanderT = 9.0       # facing away: outside the 60 degree cone
+		c.wx = c.x; c.wz = c.z             # (a fresh slot's wander goal is (0, 0): it would walk to the player and turn)
 		step(15)
 		ok(c.state == "idle", t + " does not notice the player behind it")
 		ai.hear(0.0, 0.0, 9.0)
@@ -215,7 +221,7 @@ func t_ranged() -> void:
 		near(fs[0]["speed"], float(def["boltSpeed"]), 1e-9, t + " round speed")
 		var to_pl: Vector3 = (Vector3(0, 1.15, 0) - fs[0]["pos"]).normalized()
 		ok((fs[0]["dir"] as Vector3).normalized().dot(to_pl) > 0.995, t + " first round is aimed at the player's chest")
-		ok((fs[0]["pos"] as Vector3).distance_to(Vector3(r.x, r.y + 0.8, r.z)) < 1.6, t + " round leaves from its muzzle")
+		ok((fs[0]["pos"] as Vector3).distance_to(fs[0]["src"] + Vector3(0, 0.8, 0)) < 1.6, t + " round leaves from its muzzle (robot where it fired)")
 	# Grenadier: one 40 mm grenade per volley on an arc; Rocket Soldier: rockets from the launcher
 	reset(1, 3)
 	var g := place("grenadier", 0.0, -12.0)
@@ -377,12 +383,19 @@ func t_hit_zones() -> void:
 		var mid: float = r.y + (float(v["y0"]) + float(v["y1"])) * 0.5
 		var hit: Variant = ai.raycast(3.0, mid, 0.0, -1.0, 0.0, 0.0, 10.0)
 		ok(hit != null and is_same(hit["robot"], r) and absf(float(hit["t"]) - (3.0 - float(v["radius"]))) < 0.2, t + " body hit from the side at capsule radius")
-		# the core: a ray straight at the core sphere from its own side
+		# the core: ai.js calls a hit 'core' when the core sphere is reached within 0.12 m of the body capsule
+		# (tc <= tb + 0.12). A ray straight at the core from its own side; a core on the axis (coreZ 0) from above /
+		# below. The Blade Bot's core sits 0.32 m inside its capsule on the axis: no ray can reach it first (JS too).
 		var cz: float = v["coreZ"]
 		var cy: float = r.y + float(v["coreY"])
 		var dirz := 1.0 if cz >= 0.0 else -1.0
 		hit = ai.raycast(0.0, cy, cz + dirz * 3.0, 0.0, 0.0, -dirz, 10.0)
-		ok(hit != null and hit["zone"] == "core", t + " core hit: " + str(hit["zone"] if hit != null else "miss"))
+		if absf(cz) < 1e-6 and (hit == null or hit["zone"] != "core"):
+			hit = ai.raycast(0.0, cy + 3.0, 0.0, 0.0, -1.0, 0.0, 10.0)
+			if hit == null or hit["zone"] != "core":
+				hit = ai.raycast(0.0, cy - 3.0, 0.0, 0.0, 1.0, 0.0, 10.0)
+		var want_zone := "body" if t == "blader" else "core"
+		ok(hit != null and hit["zone"] == want_zone, t + " core ray: " + str(hit["zone"] if hit != null else "miss") + " (ai.js: " + want_zone + ")")
 		if v.has("headR"):
 			hit = ai.raycast(3.0, r.y + float(v["headY"]), float(v.get("headZ", 0.0)), -1.0, 0.0, 0.0, 10.0)
 			ok(hit != null and hit["zone"] == "head", t + " head hit")

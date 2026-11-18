@@ -56,7 +56,7 @@ const DUMP = () => {
 };
 const IMGS = () => { const o = window.__imgs || {}; const g = getComputedStyle(document.documentElement).getPropertyValue('--grunge'); if (g) o.grunge = g.trim().replace(/^url\(["']?/, '').replace(/["']?\)$/, ''); return o; };
 (async () => {
-  const S = await session(OUT, { category: 'ui', script: 'dom_dump.js' });
+  const S = await session(OUT, { category: 'ui', script: 'dom_dump.js', w: +(process.env.W || 1280), h: +(process.env.H || 720) });
   const pg = await S.open({ plan: 'mountains' });
   await pg.waitForTimeout(2000);
   const dump = async (name, keep) => {
