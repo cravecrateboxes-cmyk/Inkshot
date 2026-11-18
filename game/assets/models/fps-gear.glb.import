@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bdwhkho5745r8"
-valid=false
+uid="uid://cxh5p7dimkpch"
+path="res://.godot/imported/fps-gear.glb-bf41f79a8ee8b0e537865f915410b995.scn"
 
 [deps]
 
 source_file="res://assets/models/fps-gear.glb"
+dest_files=["res://.godot/imported/fps-gear.glb-bf41f79a8ee8b0e537865f915410b995.scn"]
 
 [params]
 
@@ -30,7 +31,7 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path=""
+import_script/path="res://scripts/tools/post_import_glb.gd"
 _subresources={}
 gltf/naming_version=1
 gltf/embedded_image_handling=1

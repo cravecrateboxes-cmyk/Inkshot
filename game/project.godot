@@ -22,4 +22,5 @@ textures/vram_compression/import_etc2_astc=true
 [autoload]
 Boot="*res://scripts/core/boot.gd"
 Feedback="*res://scripts/core/feedback.gd"
+Fx="*res://scripts/core/fx.gd"
 

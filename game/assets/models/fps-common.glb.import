@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cwgy6qny17hvg"
-valid=false
+uid="uid://ccaxt6aklvclv"
+path="res://.godot/imported/fps-common.glb-b09bb34b972a0eccba3ffc1d5354c86d.scn"
 
 [deps]
 
 source_file="res://assets/models/fps-common.glb"
+dest_files=["res://.godot/imported/fps-common.glb-b09bb34b972a0eccba3ffc1d5354c86d.scn"]
 
 [params]
 
@@ -30,7 +31,7 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path=""
+import_script/path="res://scripts/tools/post_import_glb.gd"
 _subresources={}
 gltf/naming_version=1
 gltf/embedded_image_handling=1

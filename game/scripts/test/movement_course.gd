@@ -3,6 +3,8 @@ extends Node3D
 ## Built in code so it can be tuned fast; real areas will be hand-built scenes.
 
 const PLAYER := preload("res://scenes/player.tscn")
+const ENEMY := preload("res://scripts/enemies/enemy.gd")
+const CAMP := Vector3(45, 0, 20)
 
 var player: CharacterBody3D
 var hud: Label
@@ -26,6 +28,8 @@ func _ready() -> void:
 	player.global_position = Vector3(0, 1.0, 0)
 	player.spawn_point = player.global_position
 	_hud()
+	_bake_nav()
+	_spawn_camp()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			_shot(a.substr(7))
@@ -33,9 +37,11 @@ func _ready() -> void:
 
 func _shot(path: String) -> void:
 	player.sim_input = true
-	player.global_position = Vector3(10, 8, 12)
-	player.look_at(Vector3(0, 4, -50))
+	player.global_position = CAMP + Vector3(-18, 0.1, 6)
+	player.look_at(CAMP + Vector3(0, 0.1, 0))
 	player.rotation.x = 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.sim = true
 	for i in 40:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
@@ -205,6 +211,50 @@ func _build() -> void:
 		box(Vector3(cos(a) * r, 25, sin(a) * r - 150), Vector3(30, 50 + (i % 3) * 25, 30), mat_block)
 
 
+func _bake_nav() -> void:
+	var region := NavigationRegion3D.new()
+	var nm := NavigationMesh.new()
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.agent_radius = 0.6
+	nm.agent_height = 1.8
+	nm.agent_max_climb = 0.5
+	nm.cell_size = 0.25
+	nm.cell_height = 0.25
+	nm.filter_baking_aabb = AABB(CAMP - Vector3(60, 5, 60), Vector3(120, 30, 120))
+	region.navigation_mesh = nm
+	add_child(region)
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, self)
+	NavigationServer3D.bake_from_source_geometry_data(nm, src)
+	region.navigation_mesh = nm
+
+
+## A small enemy camp to the right of the start: cover crates plus every Stage 2 enemy type.
+func _spawn_camp() -> void:
+	if not has_node("CampCover"):
+		var cover := Node3D.new()
+		cover.name = "CampCover"
+		add_child(cover)
+		label3d(CAMP + Vector3(0, 8, 0), "ENEMY CAMP: F6 respawns it")
+		for o in [Vector3(-6, 0, 4), Vector3(5, 0, -3), Vector3(0, 0, 9), Vector3(-9, 0, -6), Vector3(10, 0, 8)]:
+			var b := box(CAMP + o + Vector3(0, 0.75, 0), Vector3(3, 1.5, 1.2), mat_block)
+			b.reparent(cover)
+		var tower := box(CAMP + Vector3(14, 3, -10), Vector3(4, 6, 4), mat_block)
+		tower.reparent(cover)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.queue_free()
+	var spots := [["soldier", Vector3(-4, 0, 6)], ["soldier", Vector3(6, 0, -5)], ["spotter", Vector3(14, 6.1, -10)],
+		["gunner", Vector3(2, 0, 11)], ["gunner", Vector3(-10, 0, -8)], ["shieldbot", Vector3(0, 0, 0)], ["bruiser", Vector3(8, 0, 10)]]
+	for sp in spots:
+		var e := CharacterBody3D.new()
+		e.set_script(ENEMY)
+		e.type_id = sp[0]
+		add_child(e)
+		e.global_position = CAMP + sp[1]
+		e.look_at(Vector3(0, e.global_position.y, 0), Vector3.UP)
+
+
 func _finish() -> void:
 	timing = false
 	best = min(best, run_time)
@@ -226,7 +276,7 @@ func _hud() -> void:
 	hud.add_theme_constant_override("outline_size", 6)
 	cl.add_child(hud)
 	var help := Label.new()
-	help.text = "WASD move   SPACE jump/double jump   CTRL/C/SHIFT slide   Q grapple   R restart   F8 feedback   ESC mouse"
+	help.text = "WASD move  SPACE jump  CTRL/C slide  Q grapple  LMB fire  RMB aim  R reload  1-3 guns  G grenade  V melee  [ ] all guns  F5 restart  F6 camp  F8 feedback"
 	help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help.position = Vector2(24, -40)
 	help.add_theme_font_size_override("font_size", 18)
@@ -238,11 +288,16 @@ func _hud() -> void:
 func _process(dt: float) -> void:
 	if timing:
 		run_time += dt
+	if Input.is_action_just_pressed("respawn_camp"):
+		_spawn_camp()
 	if Input.is_action_just_pressed("restart"):
 		player.respawn()
 		timing = false
 	var spd: float = player.h_speed()
-	hud.text = "SPEED %4.1f m/s\nSTATE %s\nGRAPPLE %s\nTIME %s   BEST %s" % [
+	var w: Node = player.weapons
+	var wd: Dictionary = w.def()
+	hud.text = "HP %d\n%s  %d / %d\nSPEED %4.1f m/s\nSTATE %s\nGRAPPLE %s\nTIME %s   BEST %s" % [
+		player.hp, String(wd.get("name", "")), w.mag(), w.reserve(),
 		spd, player.state.to_upper(),
 		"READY" if player.grapple_cd <= 0.0 else "%.1f" % player.grapple_cd,
 		"%.2f" % run_time if timing else "--",

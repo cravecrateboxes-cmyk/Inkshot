@@ -149,7 +149,7 @@ Pilots are always sealed in their cockpits or wearing face-covering helmets, so 
 - **Approach:** every job has 3+ ways in, plus a scout ping to mark enemies.
 - **Call-ins:** supply drop, airstrike, and the BOLT drop (you pilot BOLT for about 25 s).
 - **Upgrade cards** each run: pick 1 of 3 after each job. These are run-only and stack *on top of* Inkbolt's permanent skills and loot.
-- **Rangers (classes):** Ranger (start), plus Breacher, Scout and Engineer, unlocked by rescuing them. Co-op for up to 3.
+- **Rangers (classes):** Ranger (start), plus Breacher, Scout and Engineer, unlocked by rescuing them. Co-op for 2–4 players (solo also supported).
 
 ## 6. One run
 Halden (loadout, skills, upgrades) → pick a region and route → 3–5 jobs with loot, cards and the alarm → mini-boss → region boss → home with gems, XP, gun levels and the loot you keep → upgrade, and Halden rebuilds. One run lasts 20–30 min. The story takes 15–20 h; everything takes 35–50 h.

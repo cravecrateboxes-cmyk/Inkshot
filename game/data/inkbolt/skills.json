@@ -1,0 +1,508 @@
+{
+ "SKILL_TIERS": [
+  {
+   "tier": 1,
+   "name": "Trunk",
+   "gate": 0
+  },
+  {
+   "tier": 2,
+   "name": "Rounds",
+   "gate": 2
+  },
+  {
+   "tier": 3,
+   "name": "Hazards",
+   "gate": 5
+  },
+  {
+   "tier": 4,
+   "name": "Arsenal",
+   "gate": 8
+  },
+  {
+   "tier": 5,
+   "name": "Tricks",
+   "gate": 11
+  },
+  {
+   "tier": 6,
+   "name": "Grit",
+   "gate": 14
+  },
+  {
+   "tier": 7,
+   "name": "Endgame",
+   "gate": 18,
+   "capstone": true
+  }
+ ],
+ "SKILLS": [
+  {
+   "id": "overload",
+   "tier": 1,
+   "col": 0,
+   "name": "Overload",
+   "kind": "rank",
+   "ranks": [
+    10,
+    20,
+    30
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Magazine size",
+   "text": "Larger magazines on every gun.",
+   "icon": "mag",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "heavyink",
+   "tier": 1,
+   "col": 1,
+   "name": "Heavy Ink",
+   "kind": "rank",
+   "ranks": [
+    4,
+    8,
+    12
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Bullet damage",
+   "text": "Your bullets deal increased damage.",
+   "icon": "drop",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "stream",
+   "tier": 2,
+   "col": 0,
+   "name": "Stream",
+   "kind": "rank",
+   "ranks": [
+    6,
+    12,
+    18
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Pierce chance",
+   "text": "Each bullet that hits an enemy has a chance to punch through and hit the enemy behind it for double (x2) damage.",
+   "icon": "pierce",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "electrify",
+   "tier": 2,
+   "col": 1,
+   "name": "Electrify",
+   "kind": "special",
+   "ranks": [
+    1
+   ],
+   "max": 1,
+   "unit": "",
+   "stat": "Shock rounds",
+   "text": "Your rounds become electrical: every hit shocks the robot for 25% of its damage again over 5 s.",
+   "icon": "bolt",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "rapid",
+   "tier": 2,
+   "col": 2,
+   "name": "Rapid",
+   "kind": "rank",
+   "ranks": [
+    4,
+    8,
+    12
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Fire rate",
+   "text": "Increases your fire rate.",
+   "icon": "gauge",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "hazard",
+   "tier": 3,
+   "col": 0,
+   "name": "Hazard",
+   "kind": "rank",
+   "ranks": [
+    5,
+    10,
+    15
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Acid pool chance",
+   "text": "Hits have a chance to leave a pool of acid on the ground for 5 s. Robots that walk through it take acid damage.",
+   "icon": "acid",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "ricochet",
+   "tier": 3,
+   "col": 1,
+   "name": "Ricochet",
+   "kind": "rank",
+   "ranks": [
+    8,
+    16,
+    24
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Ricochet chance",
+   "text": "Your bullets have a chance to ricochet into another robot within 10 m for 60% damage.",
+   "icon": "ricochet",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "healthy",
+   "tier": 3,
+   "col": 2,
+   "name": "Healthy",
+   "kind": "rank",
+   "ranks": [
+    8,
+    16,
+    24
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Max health",
+   "text": "Increases your max health and slowly regenerates 0.5% of it per second per rank after 4 s without damage.",
+   "icon": "heart",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "boom",
+   "tier": 4,
+   "col": 0,
+   "name": "Boom",
+   "kind": "rank",
+   "ranks": [
+    10,
+    20,
+    30
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Blast damage",
+   "text": "Rocket launcher and frag can damage increase, and you carry one more frag can.",
+   "icon": "boom",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "dart",
+   "tier": 4,
+   "col": 1,
+   "name": "Dart",
+   "kind": "rank",
+   "ranks": [
+    6,
+    12,
+    18
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Scoped damage",
+   "text": "Bullets deal more damage while you are zoomed in (aiming down the sights).",
+   "icon": "dart",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "surge",
+   "tier": 4,
+   "col": 2,
+   "name": "Surge Up",
+   "kind": "rank",
+   "ranks": [
+    9,
+    18,
+    27
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Move speed",
+   "text": "Each kill speeds you up for 4 seconds. Kills refresh the boost; it does not stack.",
+   "icon": "surge",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "stamina",
+   "tier": 5,
+   "col": 0,
+   "name": "Stamina",
+   "kind": "special",
+   "ranks": [
+    1
+   ],
+   "max": 1,
+   "unit": "",
+   "stat": "Marathon",
+   "text": "You move 15% faster, sprint 30% faster, your running lasts 2.5x longer, and stamina recharges in half the time.",
+   "icon": "run",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "hydrate",
+   "tier": 5,
+   "col": 1,
+   "name": "Hydrate",
+   "kind": "rank",
+   "ranks": [
+    6,
+    12,
+    18
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Coat chance",
+   "text": "Your bullets have a chance to coat a robot in electrified liquid for 6 s. Robots that come within 3 m of it take shock damage over time.",
+   "icon": "water",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "undercover",
+   "tier": 5,
+   "col": 2,
+   "name": "Undercover",
+   "kind": "special",
+   "ranks": [
+    1
+   ],
+   "max": 1,
+   "unit": "",
+   "stat": "Cloak (F)",
+   "text": "Press F: you go invisible and robots cannot see you for 7 s. Cooldown 25 s. The screen turns comic black, grey and white while it lasts.",
+   "icon": "cloak",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "tank",
+   "tier": 6,
+   "col": 0,
+   "name": "Tank",
+   "kind": "rank",
+   "ranks": [
+    5,
+    10,
+    15
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Damage resistance",
+   "text": "Increases damage resistance and repairs 1 health per second per rank, starting after 4 s without taking damage (like a shield).",
+   "icon": "armor",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "fastfingers",
+   "tier": 6,
+   "col": 1,
+   "name": "Fast Fingers",
+   "kind": "rank",
+   "ranks": [
+    10,
+    20,
+    30
+   ],
+   "max": 3,
+   "unit": "%",
+   "stat": "Reload and swap speed",
+   "text": "Increases weapon swap speed and reload speed.",
+   "icon": "reload",
+   "cost": 1,
+   "group": null
+  },
+  {
+   "id": "handyhelpers",
+   "tier": 7,
+   "col": 0,
+   "name": "Handy Helpers",
+   "kind": "capstone",
+   "ranks": [
+    1
+   ],
+   "max": 1,
+   "unit": "",
+   "stat": "Rogue bots",
+   "text": "When you wreck a robot there is an 8% chance it turns rogue instead and fights for you until it is destroyed, with 3-5x its health and 1.5x its damage.",
+   "icon": "helper",
+   "cost": 1,
+   "group": "endgame"
+  },
+  {
+   "id": "torpedo",
+   "tier": 7,
+   "col": 2,
+   "name": "Torpedo",
+   "kind": "capstone",
+   "ranks": [
+    1
+   ],
+   "max": 1,
+   "unit": "",
+   "stat": "Last-round torpedo",
+   "text": "Your last round in each magazine becomes a torpedo, 3x base damage (2x for rocket launchers) in a wide splash that slows what it hits for 5 s. Rocket ammo capacity +50%.",
+   "icon": "torpedo",
+   "cost": 1,
+   "group": "endgame"
+  },
+  {
+   "id": "chainreaction",
+   "tier": 7,
+   "col": 1,
+   "name": "Chain Reaction",
+   "kind": "capstone",
+   "ranks": [
+    1
+   ],
+   "max": 1,
+   "unit": "",
+   "stat": "Group blast",
+   "text": "Shooting a robot with 2 or more others within 4 m has a 10% chance to blow the whole group up for 40% of each robot's max health. They do not all die at once.",
+   "icon": "burst",
+   "cost": 1,
+   "group": "endgame"
+  }
+ ],
+ "SKILL_POINTS_AT": {
+  "1": 2,
+  "2": 1,
+  "3": 1,
+  "4": 1,
+  "5": 1,
+  "6": 1,
+  "7": 1,
+  "8": 1,
+  "9": 1,
+  "10": 1,
+  "11": 1,
+  "12": 1,
+  "13": 1,
+  "14": 1,
+  "15": 1,
+  "16": 1,
+  "17": 1,
+  "18": 1,
+  "19": 1,
+  "20": 1,
+  "21": 1,
+  "22": 1,
+  "23": 1,
+  "24": 1,
+  "25": 1,
+  "26": 1,
+  "27": 1,
+  "28": 1,
+  "29": 1
+ },
+ "SKILL_POINTS_MAX": 30,
+ "SKILL_LAST_LEVEL": 30,
+ "PLAYER_LEVEL_CAP": 50,
+ "XP": {
+  "kill": {
+   "crawler": 10,
+   "drone": 10,
+   "bomber": 12,
+   "gunner": 14,
+   "tosser": 14,
+   "shieldbot": 18,
+   "bruiser": 30,
+   "binhive": 30,
+   "soldier": 30,
+   "blader": 30,
+   "mech": 22,
+   "grenadier": 30,
+   "hawk": 18,
+   "jet": 34,
+   "rocketeer": 32,
+   "skimmer": 400,
+   "dumpstertank": 500,
+   "cartcolossus": 600,
+   "compactorprime": 800
+  },
+  "killDefault": 10,
+  "levelMul": 0.1
+ },
+ "LOADOUT_RULES": {
+  "base": 2,
+  "extra": 3,
+  "extraAfter": 10
+ },
+ "RANK_TITLES": [
+  null,
+  "Tin Rookie",
+  "Can Kicker",
+  "Bolt Botherer",
+  "Scrap Rat",
+  "Junk Jockey",
+  "Rivet Rattler",
+  "Gear Grinder",
+  "Spring Snapper",
+  "Cog Crusher",
+  "Bin Breaker",
+  "Ink Slinger",
+  "Wire Wrangler",
+  "Dent Dealer",
+  "Piston Puncher",
+  "Chrome Cracker",
+  "Circuit Smasher",
+  "Scrapyard Sheriff",
+  "Tin Terror",
+  "Robot Wrecker",
+  "Inkbolt Legend",
+  "Iron Inker",
+  "Steel Scribbler",
+  "Titan Tagger",
+  "Mech Marker",
+  "Chassis Chaser",
+  "Gantry Ghost",
+  "Foundry Phantom",
+  "Core Cracker",
+  "Overlord Breaker",
+  "Inkbolt Eternal",
+  "Vault Breaker",
+  "Deck Raider",
+  "Hull Ripper",
+  "Rooftop Runner",
+  "Plank Walker",
+  "Server Smasher",
+  "Signal Jammer",
+  "Grid Ghost",
+  "Hawk Hunter",
+  "Trooper Toppler",
+  "Skyline Stalker",
+  "Penthouse Raider",
+  "Harbor Hammer",
+  "Downtown Dread",
+  "Armory Ace",
+  "Steel Sovereign",
+  "Chrome Crusader",
+  "Ink Overlord",
+  "Bolt Paragon",
+  "Inkbolt Immortal"
+ ]
+}

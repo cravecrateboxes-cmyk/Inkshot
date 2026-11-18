@@ -1,0 +1,44 @@
+{
+ "UNLOCKS": {
+  "1": [
+   "pip",
+   "buzz"
+  ],
+  "2": [
+   "rivet",
+   "handcannon"
+  ],
+  "3": [
+   "triplet",
+   "whisk",
+   "dagger"
+  ],
+  "4": [
+   "longtom",
+   "hornet",
+   "frag",
+   "nunchucks"
+  ],
+  "5": [
+   "brick",
+   "twintap",
+   "katana",
+   "eaxe"
+  ],
+  "6": [
+   "needle"
+  ],
+  "7": [
+   "scrapper"
+  ],
+  "8": [
+   "vanguard"
+  ],
+  "9": [
+   "thunder"
+  ],
+  "11": [
+   "railspike"
+  ]
+ }
+}

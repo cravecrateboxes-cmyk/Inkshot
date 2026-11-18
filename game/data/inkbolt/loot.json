@@ -1,0 +1,909 @@
+{
+ "LOOT": {
+  "dropChance": 0.05,
+  "invCap": 40,
+  "invStart": 16,
+  "invCapLevel": 20,
+  "legendaryAttachKeep": 0.3333333333333333,
+  "levelScale": {
+   "shield": {
+    "k": 0.04,
+    "knee": 3,
+    "k2": 0.1,
+    "cap": 5.78
+   },
+   "mod": {
+    "k": 0.015,
+    "knee": 3,
+    "k2": 0.03,
+    "cap": 2.44
+   }
+  },
+  "rarities": [
+   {
+    "id": "common",
+    "name": "Common",
+    "weight": 70,
+    "color": "#E4DFD3",
+    "ink": "#15121C"
+   },
+   {
+    "id": "rare",
+    "name": "Rare",
+    "weight": 24,
+    "color": "#4A9BFF",
+    "ink": "#15121C"
+   },
+   {
+    "id": "epic",
+    "name": "Epic",
+    "weight": 6,
+    "color": "#B77BFF",
+    "ink": "#15121C"
+   },
+   {
+    "id": "legendary",
+    "name": "Legendary",
+    "weight": 0,
+    "color": "#FF9A2E",
+    "ink": "#15121C",
+    "minLevel": 6
+   }
+  ],
+  "rarityById": {
+   "common": {
+    "id": "common",
+    "name": "Common",
+    "weight": 70,
+    "color": "#E4DFD3",
+    "ink": "#15121C"
+   },
+   "rare": {
+    "id": "rare",
+    "name": "Rare",
+    "weight": 24,
+    "color": "#4A9BFF",
+    "ink": "#15121C"
+   },
+   "epic": {
+    "id": "epic",
+    "name": "Epic",
+    "weight": 6,
+    "color": "#B77BFF",
+    "ink": "#15121C"
+   },
+   "legendary": {
+    "id": "legendary",
+    "name": "Legendary",
+    "weight": 0,
+    "color": "#FF9A2E",
+    "ink": "#15121C",
+    "minLevel": 6
+   }
+  },
+  "rarityOdds": [
+   {
+    "from": 1,
+    "w": [
+     70,
+     24,
+     6,
+     0
+    ]
+   },
+   {
+    "from": 4,
+    "w": [
+     66,
+     26,
+     8,
+     0
+    ]
+   },
+   {
+    "from": 5,
+    "w": [
+     62,
+     28,
+     10,
+     0
+    ]
+   },
+   {
+    "from": 6,
+    "w": [
+     56,
+     29,
+     12,
+     3
+    ]
+   },
+   {
+    "from": 7,
+    "w": [
+     52,
+     30,
+     14,
+     4
+    ]
+   },
+   {
+    "from": 8,
+    "w": [
+     48,
+     31,
+     16,
+     5
+    ]
+   },
+   {
+    "from": 9,
+    "w": [
+     44,
+     32,
+     18,
+     6
+    ]
+   },
+   {
+    "from": 10,
+    "w": [
+     40,
+     33,
+     20,
+     7
+    ]
+   },
+   {
+    "from": 11,
+    "w": [
+     36,
+     34,
+     22,
+     8
+    ]
+   },
+   {
+    "from": 12,
+    "w": [
+     33,
+     34,
+     24,
+     9
+    ]
+   },
+   {
+    "from": 13,
+    "w": [
+     30,
+     35,
+     25,
+     10
+    ]
+   },
+   {
+    "from": 15,
+    "w": [
+     27,
+     35,
+     26,
+     12
+    ]
+   },
+   {
+    "from": 17,
+    "w": [
+     24,
+     35,
+     27,
+     14
+    ]
+   },
+   {
+    "from": 20,
+    "w": [
+     20,
+     34,
+     30,
+     16
+    ]
+   },
+   {
+    "from": 25,
+    "w": [
+     16,
+     33,
+     32,
+     19
+    ]
+   }
+  ],
+  "types": {
+   "shield": {
+    "id": "shield",
+    "slot": "shield",
+    "name": "Shield cell",
+    "weight": 30,
+    "minCleared": 3,
+    "names": {
+     "common": "Tin Cell",
+     "rare": "Volt Cell",
+     "epic": "Storm Cell",
+     "legendary": "Nova Cell"
+    },
+    "models": {
+     "common": "GEAR_ShieldCell",
+     "rare": "GEAR_ShieldCell_Rare",
+     "epic": "GEAR_ShieldCell_Epic",
+     "legendary": "GEAR_ShieldCell_Legendary"
+    },
+    "perks": [
+     "overcharge",
+     "nova"
+    ],
+    "stats": {
+     "capacity": {
+      "common": [
+       22,
+       36
+      ],
+      "rare": [
+       36,
+       51
+      ],
+      "epic": [
+       51,
+       68
+      ],
+      "legendary": [
+       68,
+       87
+      ],
+      "scale": "shield",
+      "curve": 0.0008,
+      "round": 1
+     },
+     "delay": {
+      "common": [
+       5,
+       4.4
+      ],
+      "rare": [
+       4.4,
+       3.7
+      ],
+      "epic": [
+       3.7,
+       3
+      ],
+      "legendary": [
+       3,
+       2.5
+      ],
+      "better": "low",
+      "round": 0.1
+     },
+     "rate": {
+      "common": [
+       9,
+       13.5
+      ],
+      "rare": [
+       13.5,
+       19.5
+      ],
+      "epic": [
+       19.5,
+       27
+      ],
+      "legendary": [
+       27,
+       36
+      ],
+      "scale": "shield",
+      "curve": 0.0008,
+      "round": 0.5
+     }
+    }
+   },
+   "armor": {
+    "id": "armor",
+    "slot": "armor",
+    "name": "Armour vest",
+    "weight": 18,
+    "minCleared": 5,
+    "names": {
+     "common": "Tin Vest",
+     "rare": "Plate Vest",
+     "epic": "Bulwark Rig",
+     "legendary": "Juggernaut"
+    },
+    "models": {
+     "common": "GEAR_Vest",
+     "rare": "GEAR_Vest",
+     "epic": "GEAR_Vest",
+     "legendary": "GEAR_Vest"
+    },
+    "stats": {
+     "dr": {
+      "common": [
+       0.04,
+       0.07
+      ],
+      "rare": [
+       0.07,
+       0.1
+      ],
+      "epic": [
+       0.1,
+       0.13
+      ],
+      "legendary": [
+       0.13,
+       0.17
+      ],
+      "max": 0.2,
+      "round": 0.01
+     },
+     "hp": {
+      "common": [
+       5,
+       10
+      ],
+      "rare": [
+       10,
+       16
+      ],
+      "epic": [
+       16,
+       24
+      ],
+      "legendary": [
+       24,
+       32
+      ],
+      "scale": "shield",
+      "round": 1
+     }
+    }
+   },
+   "grip": {
+    "id": "grip",
+    "slot": "grip",
+    "name": "Grip",
+    "weight": 26,
+    "classes": [
+     "smg",
+     "rifle",
+     "sniper",
+     "shotgun"
+    ],
+    "names": {
+     "common": "Stub Grip",
+     "rare": "Brace Grip",
+     "epic": "Anchor Grip",
+     "legendary": "Titan Grip"
+    },
+    "stats": {
+     "recoil": {
+      "common": [
+       0.08,
+       0.13
+      ],
+      "rare": [
+       0.13,
+       0.19
+      ],
+      "epic": [
+       0.19,
+       0.26
+      ],
+      "legendary": [
+       0.26,
+       0.33
+      ],
+      "scale": "mod",
+      "max": 0.45,
+      "round": 0.01
+     },
+     "spread": {
+      "common": [
+       0.04,
+       0.08
+      ],
+      "rare": [
+       0.08,
+       0.12
+      ],
+      "epic": [
+       0.12,
+       0.16
+      ],
+      "legendary": [
+       0.16,
+       0.21
+      ],
+      "scale": "mod",
+      "max": 0.3,
+      "round": 0.01
+     }
+    }
+   },
+   "scope": {
+    "id": "scope",
+    "slot": "scope",
+    "name": "Scope",
+    "weight": 24,
+    "classes": [
+     "smg",
+     "rifle"
+    ],
+    "noScoped": true,
+    "names": {
+     "common": "Peep Scope",
+     "rare": "Spyglass",
+     "epic": "Hawkeye",
+     "legendary": "Oracle"
+    },
+    "stats": {
+     "zoom": {
+      "common": [
+       1.3,
+       1.5
+      ],
+      "rare": [
+       1.5,
+       1.8
+      ],
+      "epic": [
+       1.8,
+       2.2
+      ],
+      "legendary": [
+       2.2,
+       2.6
+      ],
+      "max": 2.8,
+      "round": 0.1
+     },
+     "aimSpread": {
+      "common": [
+       0.15,
+       0.25
+      ],
+      "rare": [
+       0.25,
+       0.35
+      ],
+      "epic": [
+       0.35,
+       0.45
+      ],
+      "legendary": [
+       0.45,
+       0.55
+      ],
+      "scale": "mod",
+      "max": 0.7,
+      "round": 0.01
+     }
+    }
+   },
+   "acid": {
+    "id": "acid",
+    "slot": "muzzle",
+    "name": "Acid muzzle",
+    "weight": 20,
+    "classes": [
+     "pistol",
+     "smg",
+     "rifle",
+     "sniper"
+    ],
+    "names": {
+     "common": "Fizz Can",
+     "rare": "Etch Can",
+     "epic": "Melt Can",
+     "legendary": "Ruin Can"
+    },
+    "stats": {
+     "acid": {
+      "common": [
+       0.14,
+       0.22
+      ],
+      "rare": [
+       0.22,
+       0.31
+      ],
+      "epic": [
+       0.31,
+       0.42
+      ],
+      "legendary": [
+       0.42,
+       0.54
+      ],
+      "scale": "mod",
+      "max": 0.7,
+      "round": 0.01
+     },
+     "dur": {
+      "common": [
+       5,
+       5
+      ],
+      "rare": [
+       6,
+       6
+      ],
+      "epic": [
+       7,
+       7
+      ],
+      "legendary": [
+       8,
+       8
+      ],
+      "round": 0.1
+     }
+    },
+    "quiet": 0.55
+   },
+   "shock": {
+    "id": "shock",
+    "slot": "muzzle",
+    "minCleared": 3,
+    "name": "Arc can",
+    "weight": 12,
+    "classes": [
+     "pistol",
+     "smg",
+     "rifle",
+     "sniper",
+     "shotgun"
+    ],
+    "names": {
+     "common": "Spark Can",
+     "rare": "Arc Can",
+     "epic": "Tesla Can",
+     "legendary": "Storm Can"
+    },
+    "models": {
+     "common": "GEAR_Shock",
+     "rare": "GEAR_Shock",
+     "epic": "GEAR_Shock",
+     "legendary": "GEAR_Shock"
+    },
+    "stats": {
+     "chance": {
+      "common": [
+       0.1,
+       0.16
+      ],
+      "rare": [
+       0.16,
+       0.22
+      ],
+      "epic": [
+       0.22,
+       0.3
+      ],
+      "legendary": [
+       0.3,
+       0.38
+      ],
+      "max": 0.45,
+      "round": 0.01
+     },
+     "arc": {
+      "common": [
+       0.25,
+       0.35
+      ],
+      "rare": [
+       0.35,
+       0.45
+      ],
+      "epic": [
+       0.45,
+       0.58
+      ],
+      "legendary": [
+       0.58,
+       0.72
+      ],
+      "scale": "mod",
+      "max": 0.9,
+      "round": 0.01
+     }
+    }
+   },
+   "blast": {
+    "id": "blast",
+    "slot": "muzzle",
+    "minCleared": 5,
+    "name": "Boom can",
+    "weight": 12,
+    "classes": [
+     "pistol",
+     "smg",
+     "rifle",
+     "sniper",
+     "shotgun"
+    ],
+    "names": {
+     "common": "Pop Can",
+     "rare": "Boom Can",
+     "epic": "Blast Can",
+     "legendary": "Ruin Can"
+    },
+    "models": {
+     "common": "GEAR_Blast",
+     "rare": "GEAR_Blast",
+     "epic": "GEAR_Blast",
+     "legendary": "GEAR_Blast"
+    },
+    "stats": {
+     "chance": {
+      "common": [
+       0.06,
+       0.09
+      ],
+      "rare": [
+       0.09,
+       0.12
+      ],
+      "epic": [
+       0.12,
+       0.16
+      ],
+      "legendary": [
+       0.16,
+       0.2
+      ],
+      "max": 0.25,
+      "round": 0.01
+     },
+     "power": {
+      "common": [
+       0.6,
+       0.8
+      ],
+      "rare": [
+       0.8,
+       1
+      ],
+      "epic": [
+       1,
+       1.3
+      ],
+      "legendary": [
+       1.3,
+       1.6
+      ],
+      "scale": "mod",
+      "max": 2,
+      "round": 0.05
+     }
+    }
+   },
+   "void": {
+    "id": "void",
+    "slot": "muzzle",
+    "minCleared": 7,
+    "name": "Void can",
+    "weight": 10,
+    "classes": [
+     "pistol",
+     "smg",
+     "rifle",
+     "sniper",
+     "shotgun"
+    ],
+    "names": {
+     "common": "Sink Can",
+     "rare": "Void Can",
+     "epic": "Vortex Can",
+     "legendary": "Singularity"
+    },
+    "models": {
+     "common": "GEAR_Void",
+     "rare": "GEAR_Void",
+     "epic": "GEAR_Void",
+     "legendary": "GEAR_Void"
+    },
+    "stats": {
+     "chance": {
+      "common": [
+       0.04,
+       0.06
+      ],
+      "rare": [
+       0.06,
+       0.08
+      ],
+      "epic": [
+       0.08,
+       0.11
+      ],
+      "legendary": [
+       0.11,
+       0.14
+      ],
+      "max": 0.18,
+      "round": 0.01
+     },
+     "radius": {
+      "common": [
+       5,
+       6
+      ],
+      "rare": [
+       6,
+       7
+      ],
+      "epic": [
+       7,
+       8
+      ],
+      "legendary": [
+       8,
+       9.5
+      ],
+      "round": 0.1
+     }
+    }
+   },
+   "mag": {
+    "id": "mag",
+    "slot": "mag",
+    "name": "Extended mag",
+    "weight": 22,
+    "classes": [
+     "pistol",
+     "smg",
+     "rifle",
+     "sniper",
+     "shotgun"
+    ],
+    "noActions": [
+     "revolver"
+    ],
+    "names": {
+     "common": "Clip Sleeve",
+     "rare": "Long Mag",
+     "epic": "Drum Mag",
+     "legendary": "Bottomless"
+    },
+    "stats": {
+     "mag": {
+      "common": [
+       0.15,
+       0.25
+      ],
+      "rare": [
+       0.25,
+       0.38
+      ],
+      "epic": [
+       0.38,
+       0.52
+      ],
+      "legendary": [
+       0.52,
+       0.7
+      ],
+      "scale": "mod",
+      "max": 0.9,
+      "round": 0.01
+     },
+     "reload": {
+      "common": [
+       0.04,
+       0.08
+      ],
+      "rare": [
+       0.08,
+       0.12
+      ],
+      "epic": [
+       0.12,
+       0.16
+      ],
+      "legendary": [
+       0.16,
+       0.21
+      ],
+      "scale": "mod",
+      "max": 0.3,
+      "round": 0.01
+     }
+    }
+   }
+  },
+  "perks": {
+   "overcharge": {
+    "id": "overcharge",
+    "name": "Overcharge",
+    "v": {
+     "epic": [
+      0.4,
+      0.6
+     ],
+     "legendary": [
+      0.7,
+      1
+     ]
+    },
+    "round": 0.05,
+    "secs": 4
+   },
+   "nova": {
+    "id": "nova",
+    "name": "Nova",
+    "v": {
+     "epic": [
+      24,
+      34
+     ],
+     "legendary": [
+      190,
+      260
+     ]
+    },
+    "scale": "shield",
+    "round": 1,
+    "radius": {
+     "epic": 4.5,
+     "legendary": 18
+    }
+   }
+  },
+  "perkFrom": [
+   "epic",
+   "legendary"
+  ],
+  "slots": [
+   "grip",
+   "scope",
+   "muzzle",
+   "mag"
+  ],
+  "slotNames": {
+   "grip": "Grip",
+   "scope": "Scope",
+   "muzzle": "Muzzle",
+   "mag": "Mag",
+   "shield": "Shield",
+   "armor": "Armour"
+  },
+  "worn": [
+   "shield",
+   "armor"
+  ],
+  "shieldTint": {
+   "common": "#5FD0FF",
+   "rare": "#6FA2FF",
+   "epic": "#C08BFF",
+   "legendary": "#FFA640"
+  },
+  "starters": [
+   {
+    "flag": "starter",
+    "type": "shield",
+    "cleared": 3,
+    "note": "Shields unlocked"
+   },
+   {
+    "flag": "starterVest",
+    "type": "armor",
+    "cleared": 5,
+    "note": "Armour unlocked"
+   }
+  ],
+  "pickupRadius": 1.25,
+  "armTime": 0.6,
+  "maxWorld": 40
+ }
+}

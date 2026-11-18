@@ -3,6 +3,16 @@ extends CharacterBody3D
 ## All tuning lives in the exported values below.
 
 signal state_changed(new_state: String)
+signal health_changed(hp: float, max_hp: float)
+signal downed
+
+const VIEWMODEL := preload("res://scripts/weapons/viewmodel.gd")
+const WEAPONS := preload("res://scripts/weapons/weapon_system.gd")
+
+@export_group("Health")
+@export var max_hp := 100.0
+@export var regen_delay := 4.0
+@export var regen_rate := 18.0
 
 @export_group("Ground")
 @export var run_speed := 8.5
@@ -49,7 +59,7 @@ signal state_changed(new_state: String)
 
 @export_group("Camera")
 @export var mouse_sens := 0.0022
-@export var base_fov := 100.0
+@export var base_fov := 72.0   ## vertical degrees (about 103 horizontal at 16:9)
 @export var fov_speed_kick := 12.0
 
 const STAND_HEIGHT := 1.8
@@ -73,6 +83,14 @@ var grapple_point := Vector3.ZERO
 var grapple_t := 0.0
 var grapple_cd := 0.0
 var spawn_point := Vector3.ZERO
+var hp := 100.0
+var since_hit := 99.0
+var vm: Node3D
+var weapons: Node
+var look_delta := Vector2.ZERO
+## Starting loadout for the test course (Inkbolt ids). Level sets the slot count (3 from LV 10).
+@export var start_weapons: Array[String] = ["rivet", "scrapper", "pip", "frag", "dagger"]
+@export var player_level := 10
 
 ## Input can be driven by code (tests, replays); when sim_input is true, real input is ignored.
 var sim_input := false
@@ -90,19 +108,73 @@ var sim_grapple := false
 func _ready() -> void:
 	add_to_group("player")
 	spawn_point = global_position
+	hp = max_hp
+	vm = VIEWMODEL.new()
+	_setup_viewmodel_view()
+	weapons = WEAPONS.new()
+	add_child(weapons)
+	weapons.sim_input = sim_input
+	weapons.setup(self, cam, vm, start_weapons, player_level)
 	floor_snap_length = 0.35
 	floor_max_angle = deg_to_rad(50)
 	if not sim_input:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## The arms and gun render in their own overlay viewport with a narrower lens (Inkbolt vmCam: 58 deg),
+## so they never stretch at wide FOV and never clip into walls.
+var vm_cam: Camera3D
+
+func _setup_viewmodel_view() -> void:
+	cam.cull_mask = 0xFFFFF & ~2
+	var layer := CanvasLayer.new()
+	layer.layer = -1
+	add_child(layer)
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(box)
+	var sv := SubViewport.new()
+	sv.transparent_bg = true
+	sv.msaa_3d = Viewport.MSAA_2X
+	box.add_child(sv)
+	vm_cam = Camera3D.new()
+	vm_cam.fov = 58.0
+	vm_cam.near = 0.01
+	vm_cam.far = 10.0
+	vm_cam.cull_mask = 2
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.8, 0.9)
+	env.ambient_light_energy = 1.4
+	var fill := DirectionalLight3D.new()
+	fill.light_cull_mask = 2
+	fill.light_energy = 0.6
+	fill.rotation_degrees = Vector3(-20, 40, 0)
+	sv.add_child(fill)
+	vm_cam.environment = env
+	sv.add_child(vm_cam)
+	vm_cam.add_child(vm)
+	vm_cam.current = true
+
+
+func _process(_dt: float) -> void:
+	if vm_cam:
+		vm_cam.global_transform = cam.global_transform
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if sim_input:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-e.relative.x * mouse_sens)
-		head.rotation.x = clamp(head.rotation.x - e.relative.y * mouse_sens, -1.5, 1.5)
-	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		look_delta += e.relative
+		var sens: float = mouse_sens * (cam.get_meta("ads_zoom", 1.0) as float)
+		rotate_y(-e.relative.x * sens)
+		head.rotation.x = clamp(head.rotation.x - e.relative.y * sens, -1.5, 1.5)
+		return
+	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -453,7 +525,15 @@ func _camera(dt: float) -> void:
 	var eye := EYE_CROUCH if state == "slide" else EYE_STAND
 	head.position.y = lerp(head.position.y, eye, 14.0 * dt)
 	var kick: float = clamp((velocity.length() - run_speed) / 12.0, 0.0, 1.0) * fov_speed_kick
-	cam.fov = lerp(cam.fov, base_fov + kick, 6.0 * dt)
+	var zoom: float = cam.get_meta("ads_zoom", 1.0)
+	cam.fov = lerp(cam.fov, (base_fov + kick) * zoom, 12.0 * dt)
+	if vm and weapons:
+		vm.pose(dt, String(weapons.def().get("cls", "rifle")), h_speed() if is_on_floor() else 0.0, look_delta)
+	look_delta = Vector2.ZERO
+	since_hit += dt
+	if since_hit > regen_delay and hp < max_hp and hp > 0.0:
+		hp = min(max_hp, hp + regen_rate * dt)
+		health_changed.emit(hp, max_hp)
 	# Grapple rope.
 	rope.visible = state == "grapple"
 	if rope.visible:
@@ -465,7 +545,20 @@ func _camera(dt: float) -> void:
 		rope.scale = Vector3(1, 1, len)
 
 
+func take_damage(amount: float, _from: Node = null) -> void:
+	if hp <= 0.0:
+		return
+	hp -= amount
+	since_hit = 0.0
+	health_changed.emit(hp, max_hp)
+	if hp <= 0.0:
+		downed.emit()
+		respawn()
+
+
 func respawn() -> void:
+	hp = max_hp
+	health_changed.emit(hp, max_hp)
 	global_position = spawn_point
 	velocity = Vector3.ZERO
 	_set_crouch(false)

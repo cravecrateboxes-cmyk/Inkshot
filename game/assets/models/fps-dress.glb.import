@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cv8yopb5dqbef"
-valid=false
+uid="uid://ct24npredcrcq"
+path="res://.godot/imported/fps-dress.glb-9a8a3a1d1413860fd4e3db2d7aebce7a.scn"
 
 [deps]
 
 source_file="res://assets/models/fps-dress.glb"
+dest_files=["res://.godot/imported/fps-dress.glb-9a8a3a1d1413860fd4e3db2d7aebce7a.scn"]
 
 [params]
 
@@ -30,7 +31,7 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path=""
+import_script/path="res://scripts/tools/post_import_glb.gd"
 _subresources={}
 gltf/naming_version=1
 gltf/embedded_image_handling=1
