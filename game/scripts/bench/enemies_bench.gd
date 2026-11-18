@@ -88,6 +88,7 @@ func _ready() -> void:
 		_stage()
 	ai = EnemyAI.new()
 	ai.hit_proxies = false
+	ai.show_hpbars = _arg("hpbars", "") != ""   # enemies_ref.js steps AI.update / AI.sync only: FX.update (hp bars) never runs
 	ai.draw = not headless
 	add_child(ai)
 	ai.set_world(EnemyWorld.flat(200, []))

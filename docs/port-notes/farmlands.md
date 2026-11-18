@@ -90,3 +90,56 @@ Check (headless): tools/gd.sh run res://scenes/bench/farmlands_bench.tscn -- --c
     W=480 H=360 tools/gd.sh shot ... -- --sheet=/abs/list.txt --out=/abs/dir  (contact sheet: one picture per piece)
 Views: drop, village, fields, stream, windmills, factory, relay, evac, border, border_n (+ overhead). A view whose
 spot has a box within 14 m straight ahead moves to the nearest clear spot (printed).
+
+## Numbers (bench --perf at the named views, 1280 x 720, look + post on, Godot monitors; software Vulkan here, so
+## frame times of this machine say nothing about the Mac: draw calls and primitives are what a GPU gets)
+| view | draw calls | primitives (incl. ink shells) |
+| --- | --- | --- |
+| drop (whole valley in view) | 565 | 2.14 M |
+| stream | 460 | 1.76 M |
+| village | 327 | 1.34 M |
+| evac | 329 | 1.25 M |
+| fields | 275 | 1.19 M |
+| windmills | 194 | 0.95 M |
+| relay | 174 | 0.92 M |
+| factory | 200 | 0.85 M |
+| border / border_n | 144 / 130 | 0.83 M / 0.73 M |
+update() (rotors + look update) 0.11 - 0.16 ms CPU. The 4096 sun shadow map is redrawn only when the feet cross an
+8 m snap (ZoneShadows). Budget devices: merged meshes per family per 40 m tile; MultiMesh per piece per 80 m block;
+LOD pairs by visibility range (ground 1 m -> 4 m at 150 m, hedges and wheat at 110 - 120 m, wood trees -> the kit's
+backdrop trees at 190 m); grass / flowers / clutter not drawn beyond 70 - 85 m; far trees and far pieces never cast.
+Not measured on an Apple A18 Pro (no Mac here). Expectation: ~2 M triangles and < 600 draws at the worst view is
+within what that GPU draws at 60 fps at 720p, but it must be checked on the Mac (bench --perf runs there unchanged).
+Build: about 9 s on this 4-core box (terrain 4 s: the meandering stream's channel stamping; layout 2 s; meshes 1.5 s).
+
+Cover (headless analysis, 2 m grid, distance to the nearest solid box >= 1 m tall, fields excluded): median 2.0 - 3.3 m,
+90th percentile 5.6 - 8.2 m in every fight area (worst points 10 - 15 m are on the roads, where nothing is placed).
+Bare ground: over the playable rectangle the farthest any point is from a solid object is 23 m (fields counted as
+covered). Contract check (bench --check): 399 / 400 random rays agree between box world and physics within 0.3 m;
+ground_at = physics height map within 0.053 m; 39 garrison posts, none inside a box.
+
+## Proof (left Inkbolt, right Godot): docs/port-notes/proof/farmlands-{drop,village,factory,stream,overhead}.jpg; all
+views: <scratch>/farmlands/sbs/final-*.jpg. Reference pairs: drop / fields / windmills / relay / north border against
+Inkbolt's Wind Farm Ridge (windfarm-*: the one open-terrain map, added to reference/shots/maps), village / stream /
+evac / west border against Pine Ridge (mountains-*), factory against Toy Town (greybox-z0-long).
+
+## Known weaknesses (worst first)
+1. Wheat: code-built ridges (no shell on the ridges); reads as stylised wheat from afar, as faceted golden ridges up close.
+   Not real stalks. Corn and cabbage rows are simpler still.
+2. The factory's main hall, office block and stack are the power-station kit's backdrop pieces (made to be seen from
+   afar): less detail at arm's length than the near kit pieces; their collision is one hand-made box each.
+3. Grass, flowers and clutter pop in at 70 - 85 m (visibility ranges, no fade: fade needs alpha in the look shader).
+4. Frontier-kit shop signs carry their own names ("Hollis General Store", "Cinder Ridge Trading Post"), not Halden's.
+5. No light volume (no lamps lit, sky visibility 1 everywhere): the inside of open sheds / hangars is lit like outdoors.
+6. Turbine rotors turn but do not cast into the sun shadow map (flagged noShadow: the map is only redrawn on 8 m moves).
+7. ZoneBoxWorld's terrain ray marches in 0.35 m steps: a ray grazing a sharp stream-bank lip can miss it (1 of 400 in
+   the check). Inkbolt's own algorithm; not changed.
+8. Perf numbers are from software rendering; not yet confirmed on the A18 Pro.
+9. Renders were made locally (lavapipe); the AWS render farm was announced late and its use was refused by this
+   session's permission system.
+
+## Requests to other owners
+- zones / look: ZoneLook.begin takes a ZoneWorld; FarmLook passes a bare ZoneWorld node as a field carrier. A small
+  interface (theme, root, world, piece_names) would make that cleaner.
+- zones: ZoneLook.hit_class asks ZoneKits for code-built pieces it does not know; FarmLook answers those itself.
+- export: data/farmlands/pieces.json (164 KB) is read at run time; data/inkbolt/world/kits.json is not needed by this map.

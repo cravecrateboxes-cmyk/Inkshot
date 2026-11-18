@@ -139,6 +139,15 @@ func _build() -> void:
 			lv[f.trim_prefix("hud-v-loot-").trim_suffix(".json")] = f.trim_suffix(".json")
 	_variants("lootCard", lv, "", true)
 	_variants("peekCard", {"gun": "peek-gun", "item": "peek-item"}, "#hud", true)
+	# rows that re-flow after text changes remember their captured gaps now, before any value is written
+	for st0: String in V["weapon"].keys():
+		var am := sc.q("#ammo", V["weapon"][st0])
+		if not am.is_empty():
+			sc.reflow_row(am, "right")
+	for st1: String in V["score"].keys():
+		var sz := sc.q("#scZone", V["score"][st1])
+		if not sz.is_empty():
+			sc.reflow_row(sc.dom.els[int(sz["p"])], "centre")
 	for k: String in V.keys():
 		for st: String in V[k].keys():
 			sc.hide_el(V[k][st], true)
@@ -1164,14 +1173,14 @@ func _layout_rows() -> void:
 func _tick_row(row: Dictionary, text: String, tone: String, pool_e: Dictionary) -> void:
 	# tone styles: rows of the ticker capture carry 'hp', 'ammo', 'gear' and '' (plain)
 	var want := "tkr" + (" " + tone if tone != "" else "")
-	if String(row.get("cls", "")) != want:
+	if String(row.get("cls", "")).strip_edges() != want:
 		var L: Array = InkScreen.lib("hud-v-ticker").get("els", [])
 		var k := 0
 		while true:
 			var r := InkScreen.find_in(L, ".tkr", k)
 			if r < 0:
 				break
-			if String(L[r].get("cls", "")) == want:
+			if String(L[r].get("cls", "")).strip_edges() == want:
 				var a := InkScreen.subtree_of(L, r)
 				var b := InkScreen.subtree_of(sc.dom.els, int(row["i"]))
 				for j in mini(a.size(), b.size()):
