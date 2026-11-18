@@ -7,7 +7,7 @@ signal health_changed(hp: float, max_hp: float)
 signal downed
 signal damaged(amount: float, from: Node)   ## after the damage filter; the HUD shows the hit direction
 
-const VIEWMODEL := preload("res://scripts/weapons/viewmodel.gd")
+const VIEWMODEL := preload("res://scripts/weapons/viewmodel.gd")   # InkWeapons: the first-person arms + guns
 const WEAPONS := preload("res://scripts/weapons/weapon_system.gd")
 
 @export_group("Health")
@@ -90,6 +90,7 @@ var damage_filter := Callable()   ## optional (amount: float) -> float: shield /
 var vm: Node3D
 var weapons: Node
 var look_delta := Vector2.ZERO
+var _fov_base := 72.0
 var piloting := false            ## inside BOLT: heavy, no parkour, armoured
 ## Starting loadout for the test course (Inkbolt ids). Level sets the slot count (3 from LV 10).
 @export var start_weapons: Array[String] = ["rivet", "scrapper", "pip", "frag", "dagger"]
@@ -124,12 +125,12 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## The arms and gun render in their own overlay viewport with a narrower lens (Inkbolt vmCam: 58 deg),
-## so they never stretch at wide FOV and never clip into walls.
+## The arms and gun render in their own overlay viewport with their own lens and scene (Inkbolt render.js R.vmScene /
+## R.vmCam: 58 deg vertical, near 0.01, far 10, camera at the origin), so they never stretch at wide FOV and never
+## clip into walls. The viewmodel node (scripts/weapons/weapons.gd, Inkbolt's W.vmRoot) is a child of that camera.
 var vm_cam: Camera3D
 
 func _setup_viewmodel_view() -> void:
-	cam.cull_mask = 0xFFFFF & ~2
 	var layer := CanvasLayer.new()
 	layer.layer = -1
 	add_child(layer)
@@ -139,33 +140,18 @@ func _setup_viewmodel_view() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(box)
 	var sv := SubViewport.new()
-	sv.transparent_bg = true
-	sv.msaa_3d = Viewport.MSAA_2X
+	sv.own_world_3d = true
 	box.add_child(sv)
 	vm_cam = Camera3D.new()
-	vm_cam.fov = 58.0
-	vm_cam.near = 0.01
-	vm_cam.far = 10.0
-	vm_cam.cull_mask = 2
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.8, 0.9)
-	env.ambient_light_energy = 1.4
-	var fill := DirectionalLight3D.new()
-	fill.light_cull_mask = 2
-	fill.light_energy = 0.6
-	fill.rotation_degrees = Vector3(-20, 40, 0)
-	sv.add_child(fill)
-	vm_cam.environment = env
 	sv.add_child(vm_cam)
-	vm_cam.add_child(vm)
 	vm_cam.current = true
-
-
-func _process(_dt: float) -> void:
-	if vm_cam:
-		vm_cam.global_transform = cam.global_transform
+	InkLook.setup_viewmodel_view(sv, vm_cam)
+	vm_cam.add_child(vm)
+	# the look's grade and bloom (post.js) on both views
+	if DisplayServer.get_name() != "headless":   # no rendering device in headless test runs
+		if InkLook.post_of(cam) == null:
+			InkLook.install_post(cam)
+		InkLook.install_post(vm_cam, "high", true)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -173,7 +159,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look_delta += e.relative
-		var sens: float = mouse_sens * (cam.get_meta("ads_zoom", 1.0) as float)
+		var sens: float = mouse_sens * (cam.get_meta("fov_mul", 1.0) as float)   # Inkbolt: sens * R.fovMul
 		rotate_y(-e.relative.x * sens)
 		head.rotation.x = clamp(head.rotation.x - e.relative.y * sens, -1.5, 1.5)
 		return
@@ -532,10 +518,10 @@ func _camera(dt: float) -> void:
 	var eye := EYE_CROUCH if state == "slide" else (3.6 if piloting else EYE_STAND)
 	head.position.y = lerp(head.position.y, eye, 14.0 * dt)
 	var kick: float = clamp((velocity.length() - run_speed) / 12.0, 0.0, 1.0) * fov_speed_kick
+	# the aim zoom comes from the weapons (Inkbolt eases s.aim itself and applies the zoom at once)
 	var zoom: float = cam.get_meta("ads_zoom", 1.0)
-	cam.fov = lerp(cam.fov, (base_fov + kick) * zoom, 12.0 * dt)
-	if vm and weapons:
-		vm.pose(dt, String(weapons.def().get("cls", "rifle")), h_speed() if is_on_floor() else 0.0, look_delta)
+	_fov_base = lerp(_fov_base, base_fov + kick, 12.0 * dt)
+	cam.fov = _fov_base * zoom
 	look_delta = Vector2.ZERO
 	since_hit += dt
 	if since_hit > regen_delay and hp < max_hp and hp > 0.0:

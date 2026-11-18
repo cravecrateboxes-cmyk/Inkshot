@@ -7,6 +7,9 @@
 each with its JPEGs and a _manifest.json fragment. This copies the images to <out>/<category>/, merges the fragments
 into <out>/manifest.json (adding the shared conventions block), and checks every image: it must exist, open, and not be
 blank / black / a boot screen (a failure is printed and the exit code is 1).
+The merge is additive: entries already in <out>/manifest.json whose image is still on disk are kept, so a raw folder
+with one new shot adds that shot and touches nothing else. An entry is replaced when the raw folder has the same file,
+and dropped when tools/ref/exclude.txt names it or its image is gone.
 """
 import argparse, fnmatch, json, os, shutil, subprocess, sys, datetime
 from PIL import Image, ImageStat
@@ -60,6 +63,13 @@ def main():
     ef = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exclude.txt')
     if os.path.exists(ef) and not a.all:
         excl = [l.strip() for l in open(ef) if l.strip() and not l.startswith('#')]
+    old = {}
+    try:
+        for e in json.load(open(os.path.join(out, 'manifest.json')))['images']:
+            old[e['file']] = e
+    except Exception:
+        pass
+    fresh = set()
     for cat in CATS:
         src = os.path.join(a.raw, cat)
         mf = os.path.join(src, '_manifest.json')
@@ -74,7 +84,7 @@ def main():
         for e in frag:
             name = os.path.basename(e['file'])
             if any(fnmatch.fnmatch(cat + '/' + name, pat) for pat in excl):
-                skipped += 1
+                skipped += 1; old.pop(e['file'], None)
                 stale = os.path.join(dst, name)
                 if not a.check_only and os.path.exists(stale): os.remove(stale)
                 continue
@@ -92,8 +102,8 @@ def main():
             e['imageSize'] = list(im.size)
             if not a.check_only:
                 shutil.copy2(sp, os.path.join(dst, name))
-            total += os.path.getsize(sp); n += 1
-            entries.append(e)
+            n += 1
+            entries.append(e); fresh.add(e['file'])
         # extra folders (item thumbnail PNGs)
         for sub in ('thumbs',):
             sd = os.path.join(src, sub)
@@ -101,24 +111,51 @@ def main():
                 dd = os.path.join(dst, sub)
                 if os.path.isdir(dd): shutil.rmtree(dd)
                 shutil.copytree(sd, dd)
-                total += sum(os.path.getsize(os.path.join(dd, f)) for f in os.listdir(dd))
+                for f in os.listdir(dd):   # lossless re-pack of the PNGs (the browser's data URLs are not size-optimised)
+                    if f.endswith('.png'):
+                        fp = os.path.join(dd, f); im = Image.open(fp); im.load(); tmp = fp + '.tmp'
+                        im.save(tmp, 'PNG', optimize=True)
+                        if os.path.getsize(tmp) < os.path.getsize(fp): os.replace(tmp, fp)
+                        else: os.remove(tmp)
         print('-- %s: %d images' % (cat, n))
+    # keep what is already in the library and was not re-shot this time
+    kept = [e for f, e in old.items() if f not in fresh and not any(fnmatch.fnmatch(f, pat) for pat in excl) and os.path.exists(os.path.join(out, f))]
+    entries = kept + entries
+    order = {c: i for i, c in enumerate(CATS)}
+    entries.sort(key=lambda e: (order.get(e.get('category'), 99), e['file']))
+    if kept: print('-- kept %d entries already in the library' % len(kept))
+    for root, _, fs in os.walk(out):
+        total += sum(os.path.getsize(os.path.join(root, f)) for f in fs)
     try:
         commit = subprocess.check_output(['git', '-C', INKBOLT, 'rev-parse', 'HEAD'], text=True).strip()
     except Exception:
         commit = None
+    # every weapon id of the game data -> its hip-idle reference (or why there is none)
+    coverage = {}
+    try:
+        wj = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'data', 'inkbolt', 'weapons.json')))
+        NONE = {'cancannon': 'no viewmodel in Inkbolt: the RL-1 Canister has no model and is not playable (W.playable is false)',
+                'popflash': 'no viewmodel in Inkbolt: the FX-2 Pop Flash has no model and is never held or thrown in the current build',
+                'frag': 'no viewmodel of its own: the can is thrown by the support hand over the gun in hand -> viewmodel/frag-throw40.jpg, viewmodel/strip-rivet-throw.jpg'}
+        for wid in wj['WEAPONS']:
+            hit = [e['file'] for e in entries if e.get('category') == 'viewmodel' and e.get('weapon') == wid and e.get('action') == 'Idle' and e.get('mode') == 'hip' and e.get('rarity') == 'gray']
+            coverage[wid] = hit[0] if hit else NONE.get(wid, 'MISSING')
+            if not hit and wid not in NONE: problems.append('viewmodel: no hip idle shot for weapon id ' + wid)
+    except Exception as ex:
+        coverage = {'error': str(ex)}
     manifest = {
         'about': 'Inkbolt reference screenshots for the Inkshot (Godot) port. One entry per image under reference/shots/. Regenerate with tools/ref/*.js (see README.md).',
         'generated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'inkboltCommit': commit,
         'conventions': CONVENTIONS,
+        'weaponHipIdle': coverage,
         'counts': {c: sum(1 for e in entries if e.get('category') == c) for c in CATS},
         'images': entries,
     }
     if not a.check_only:
         os.makedirs(out, exist_ok=True)
         json.dump(manifest, open(os.path.join(out, 'manifest.json'), 'w'), indent=1)
-    print('%d images, %.1f MB (%d left out by exclude.txt)' % (len(entries), total / 1e6, skipped))
+    print('%d images in the manifest, library is %.1f MB on disk (%d raw images left out by exclude.txt)' % (len(entries), total / 1e6, skipped))
     if problems:
         print('PROBLEMS:'); [print('  ' + p) for p in problems]
         sys.exit(1)

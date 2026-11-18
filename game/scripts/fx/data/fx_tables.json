@@ -1,0 +1,231 @@
+{
+ "VIS": {
+  "crawler": {
+   "radius": 0.42,
+   "y0": 0.12,
+   "y1": 0.86,
+   "coreR": 0.17,
+   "shadow": 0.5,
+   "eye": 0.8
+  },
+  "gunner": {
+   "radius": 0.44,
+   "y0": 0.22,
+   "y1": 0.86,
+   "coreR": 0.17,
+   "shadow": 0.62,
+   "eye": 1.1
+  },
+  "bomber": {
+   "radius": 0.3,
+   "y0": 0.15,
+   "y1": 0.9,
+   "coreR": 0.13,
+   "shadow": 0.42,
+   "eye": 0.8
+  },
+  "drone": {
+   "radius": 0.34,
+   "y0": 0.1,
+   "y1": 0.58,
+   "coreR": 0.13,
+   "shadow": 0.45,
+   "eye": 0.3,
+   "flying": true
+  },
+  "soldier": {
+   "radius": 0.36,
+   "y0": 0.05,
+   "y1": 1.86,
+   "coreR": 0.11,
+   "shadow": 0.55,
+   "eye": 1.7
+  },
+  "mech": {
+   "radius": 0.36,
+   "y0": 0.05,
+   "y1": 1.86,
+   "coreR": 0.11,
+   "shadow": 0.55,
+   "eye": 1.7
+  },
+  "grenadier": {
+   "radius": 0.36,
+   "y0": 0.05,
+   "y1": 1.86,
+   "coreR": 0.11,
+   "shadow": 0.55,
+   "eye": 1.7
+  },
+  "rocketeer": {
+   "radius": 0.36,
+   "y0": 0.05,
+   "y1": 1.86,
+   "coreR": 0.11,
+   "shadow": 0.55,
+   "eye": 1.7
+  },
+  "blader": {
+   "radius": 0.48,
+   "y0": 0.15,
+   "y1": 0.95,
+   "coreR": 0.16,
+   "shadow": 0.6,
+   "eye": 0.6
+  },
+  "hawk": {
+   "radius": 0.42,
+   "y0": 0.08,
+   "y1": 0.56,
+   "coreR": 0.13,
+   "shadow": 0.55,
+   "eye": 0.3,
+   "flying": true
+  },
+  "jet": {
+   "radius": 0.4,
+   "y0": 0.05,
+   "y1": 1.98,
+   "coreR": 0.1,
+   "shadow": 0.6,
+   "eye": 1.75,
+   "flying": true
+  }
+ },
+ "LOOT": {
+  "maxWorld": 40,
+  "pickupRadius": 1.25,
+  "armTime": 0.6,
+  "dropChance": 0.05,
+  "rarity": {
+   "common": {
+    "id": "common",
+    "name": "Common",
+    "weight": 70,
+    "color": "#E4DFD3",
+    "ink": "#15121C"
+   },
+   "rare": {
+    "id": "rare",
+    "name": "Rare",
+    "weight": 24,
+    "color": "#4A9BFF",
+    "ink": "#15121C"
+   },
+   "epic": {
+    "id": "epic",
+    "name": "Epic",
+    "weight": 6,
+    "color": "#B77BFF",
+    "ink": "#15121C"
+   },
+   "legendary": {
+    "id": "legendary",
+    "name": "Legendary",
+    "weight": 0,
+    "color": "#FF9A2E",
+    "ink": "#15121C",
+    "minLevel": 6
+   }
+  }
+ },
+ "feel": [
+  {
+   "pitch": 1,
+   "gain": 1,
+   "ring": 0,
+   "flash": "#FFB21E",
+   "tracer": "#FFB21E"
+  },
+  {
+   "pitch": 0.99,
+   "gain": 1.04,
+   "ring": 0,
+   "flash": "#B5F06A",
+   "tracer": "#C6F58A"
+  },
+  {
+   "pitch": 0.975,
+   "gain": 1.08,
+   "ring": 0,
+   "flash": "#8CCBFF",
+   "tracer": "#A6DCFF"
+  },
+  {
+   "pitch": 0.96,
+   "gain": 1.12,
+   "ring": 0.16,
+   "flash": "#E08CFF",
+   "tracer": "#E59BFF"
+  },
+  {
+   "pitch": 0.945,
+   "gain": 1.16,
+   "ring": 0.22,
+   "flash": "#FFC23A",
+   "tracer": "#FFD56A"
+  }
+ ],
+ "css": {
+  "hit": {
+   "fontSize": "22.24px",
+   "fontFamily": "Archivo, system-ui, sans-serif",
+   "fontStretch": "125%",
+   "fontWeight": "700",
+   "letterSpacing": "0.4448px",
+   "color": "rgb(255, 253, 247)",
+   "w": 62,
+   "h": 26,
+   "lineHeight": "22.24px"
+  },
+  "core": {
+   "fontSize": "29.08px",
+   "fontFamily": "Archivo, system-ui, sans-serif",
+   "fontStretch": "125%",
+   "fontWeight": "700",
+   "letterSpacing": "0.5816px",
+   "color": "rgb(255, 178, 30)",
+   "w": 78,
+   "h": 33,
+   "lineHeight": "29.08px"
+  },
+  "crit": {
+   "fontSize": "33.64px",
+   "fontFamily": "Archivo, system-ui, sans-serif",
+   "fontStretch": "125%",
+   "fontWeight": "700",
+   "letterSpacing": "0.6728px",
+   "color": "rgb(255, 212, 71)",
+   "w": 217,
+   "h": 38,
+   "lineHeight": "33.64px"
+  },
+  "shock": {
+   "fontSize": "18.68px",
+   "fontFamily": "Archivo, system-ui, sans-serif",
+   "fontStretch": "125%",
+   "fontWeight": "700",
+   "letterSpacing": "0.3736px",
+   "color": "rgb(108, 200, 255)",
+   "w": 54,
+   "h": 23,
+   "lineHeight": "18.68px"
+  },
+  "acid": {
+   "fontSize": "18.68px",
+   "fontFamily": "Archivo, system-ui, sans-serif",
+   "fontStretch": "125%",
+   "fontWeight": "700",
+   "letterSpacing": "0.3736px",
+   "color": "rgb(139, 234, 79)",
+   "w": 54,
+   "h": 23,
+   "lineHeight": "18.68px"
+  }
+ },
+ "gearGlow": {
+  "color": 12581251,
+  "type": "MeshBasicMaterial"
+ },
+ "gearMatOutMax": 0.0225
+}

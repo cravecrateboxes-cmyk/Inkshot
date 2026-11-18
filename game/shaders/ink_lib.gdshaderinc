@@ -87,14 +87,38 @@ vec3 ink_cloak_robot(vec3 c, float hull) {
 }
 
 // ---- noise (gunskins.js ibH / ibN, surface.js ibH2 / ibN2) ----
-float ib_h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+// Inkbolt's hash is fract(sin(dot(p, k)) * 43758.5453). Its value depends on the last bits of sin(): every GL / Vulkan
+// / Metal driver gives a different lattice from the same formula (same statistics, other placement of camo blocks,
+// molten veins, wood grain, grime, floor blotches). The Inkbolt reference pictures come from Chromium's software GL
+// (ANGLE on SwiftShader), whose sin() is a 5th order polynomial after a range reduction, all in separate float32
+// operations. ib_sin() below repeats exactly those operations (checked bit for bit on 65 536 arguments and on
+// 884 736 lattice points: scripts/bench/look_hash_probe.js + look_hash_check.py), so the patterns of the port sit
+// where the reference pictures have them, on every GPU.
+// ib_x() is a barrier: it keeps each multiply and add a separate float32 operation (a driver must not fuse them into
+// a multiply-add or reorder them: one changed last bit of the argument gives another lattice value).
+// To use the GPU's own sin() instead (the picture then differs per machine, as Inkbolt in a browser does), define
+// IB_NATIVE_SIN here.
+// #define IB_NATIVE_SIN
+float ib_x(float v) { return max(v, -1.0e30); }
+#ifdef IB_NATIVE_SIN
+float ib_sin(float x) { return sin(x); }
+#else
+float ib_sin(float x) {
+	float x2 = ib_x(ib_x(x * -0.15915494) + 0.25);
+	float z = ib_x(0.25 - abs(x2 - roundEven(x2)));
+	float zz = ib_x(z * z);
+	return ib_x(ib_x(ib_x(ib_x(ib_x(74.4388908503519 * zz) + -41.16936742016338) * zz) + 6.28230854637602) * z);
+}
+#endif
+float ib_fract1(float v) { v = ib_x(v); return v - floor(v); }
+float ib_h(vec3 p) { return ib_fract1(ib_sin(ib_x(ib_x(ib_x(p.x * 127.1) + ib_x(p.y * 311.7)) + ib_x(p.z * 74.7))) * 43758.5453); }
 float ib_n(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(ib_h(i), ib_h(i + vec3(1.0, 0.0, 0.0)), f.x), mix(ib_h(i + vec3(0.0, 1.0, 0.0)), ib_h(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
 		mix(mix(ib_h(i + vec3(0.0, 0.0, 1.0)), ib_h(i + vec3(1.0, 0.0, 1.0)), f.x), mix(ib_h(i + vec3(0.0, 1.0, 1.0)), ib_h(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
 }
-float ib_h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ib_h2(vec2 p) { return ib_fract1(ib_sin(ib_x(ib_x(p.x * 127.1) + ib_x(p.y * 311.7))) * 43758.5453); }
 float ib_n2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);

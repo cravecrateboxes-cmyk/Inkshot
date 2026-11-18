@@ -10,8 +10,8 @@ All images are 1280x720 JPEG (quality 90) unless the entry has `cropPx` (a crop 
 
 | folder | what | script |
 | --- | --- | --- |
-| `viewmodel/` | arms + gun: every gun and melee weapon at hip idle; pistol / SMG / rifle / shotgun / sniper / launcher also sprint, reload (53 %), slide, ADS and the firing frame; AR-22 Rivet and P-12 Warden at all five rarity tiers; motion strips | `tools/ref/viewmodel.js` |
-| `enemies/` | all 11 enemy types alone: front + three-quarter at 6 m, three close views at 2.8 m, a 6-frame live motion strip each; lineup; late-game skins | `tools/ref/enemies.js` |
+| `viewmodel/` | arms + gun: every gun and melee weapon at hip idle (`manifest.json -> weaponHipIdle` maps every weapon id to its file); pistol / SMG / rifle / shotgun / sniper / launcher (pip buzz rivet scrapper needle hothead) also sprint, reload (53 %), slide, ADS and the firing frame; katana swings; AR-22 Rivet and P-12 Warden at all five rarity tiers; `strip-*.jpg` motion strips (fire, reload, swap, sprint, ADS, throw, strike) | `tools/ref/viewmodel.js` |
+| `enemies/` | all 11 enemy types alone: `<type>-front.jpg` + `<type>-34.jpg` (three-quarter) at 6 m, `<type>-turnaround.jpg` (front / three-quarter / back from 2.8 m, cropped to the enemy), `<type>-strip.jpg` (6 frames of the live enemy fighting: walk, tell, attack, recover); lineup; crawler + blade bot late-game skins | `tools/ref/enemies.js` |
 | `hud/` | HUD in play: clean, fight, hurt / reload / pickup, enemy health bars, damage numbers, loot drop + pickup card, weapon drop prompt, sniper scope | `tools/ref/hud.js` |
 | `fieldkit/` | Tab menu (Inventory, Skills, Character) at 1280x720 and 1920x1080, item cards, every item thumbnail (`thumbs/*.png`: the game's own pictures, transparent, one per gun x rarity tier + melee + gear; `thumbs/index.json`), main menu (first run, with a save, dev build), pause, settings, results, fail, between-levels loader, level intro | `tools/ref/fieldkit.js` |
 | `vfx/` | muzzle flash, tracers, impacts, robot wrecks, blast, frag can, rocket, shock / acid, chain lightning, Undercover cloak; key frames at full size + multi-frame strips (far effects cropped to the screen centre at native pixels) | `tools/ref/vfx.js` |
@@ -37,7 +37,8 @@ folder first, look at the result, then collect:
     node fieldkit.js  $RAW/fieldkit           # about 10 min
     node vfx.js       $RAW/vfx                # about 15 min
     node maps.js      $RAW/maps               # about 12 min (three page loads)
-    python3 build_library.py $RAW             # copies into reference/shots/, merges manifest.json, checks for blank frames
+    python3 build_library.py $RAW             # copies into reference/shots/, merges into manifest.json (additive: what is
+                                              # already in the library and not re-shot stays), checks for blank frames
                                               # (tools/ref/exclude.txt lists in-between frames left out; --all keeps them)
 
 Each script's header comment lists its options. The useful ones for one more shot:
@@ -60,6 +61,8 @@ for a new script: see the notes at its top.
   `strip-rivet-throw.jpg`).
 - Flyers (drone, hawk, jet) are brought down to about eye level for the portraits (entry.enemyPos has the height); in play they hover at their own height
   (entry.hoverInPlay). The strips show them at their real height.
+- At 6 m and a 100 degree field of view an enemy is small in the frame (that is the true in-game size); the flat Hawk seen
+  edge-on is hard to make out in `hawk-front.jpg` / `hawk-34.jpg`: use its turnaround and strip.
 - Enemy strips use a tracking camera that is not the player's eye: camera-facing effects in them face the player.
 - Trooper armour colour / helmet / torso, jet element and blade-bot weapon are rolled at spawn; the roll used is in
   entry.variant.

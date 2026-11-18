@@ -1,7 +1,7 @@
 // Controlled Inkbolt reference shots for the look port: the real game runtime (materials, lights, post) with the
 // world hidden, plus a JSON dump of every drawn toon mesh (asset name, world matrix, bones, instances, material
 // parameters) and of the look / light / outline / post uniforms, so the Godot bench can rebuild the same frame.
-//   cd /home/user/inkbolt_/Source && node /home/user/inkshot/game/scripts/bench/look_ref.js <outdir under scratchpad>   env: ONLY=vm|actors (default both)  TYPES=gunner,soldier
+//   cd /home/user/inkbolt_/Source && node /home/user/inkshot/game/scripts/bench/look_ref.js <outdir under scratchpad>   env: ONLY=vm|actors (default both)  TYPES=gunner,soldier  VMS=vm-pip,vm-rivet
 const path = require('path'), fs = require('fs');
 const { session, takeOverLoop, clearRobots, hideUI } = require('/home/user/inkshot/tools/ref/lib.js');
 const OUT = process.argv[2]; if (!OUT) { console.log('usage: node look_ref.js <outdir>'); process.exit(2); }
@@ -30,6 +30,7 @@ const BG = 0x7C8794;
       const o = window.__opt, c = o.cam, hidden = [];
       if (c) { R.camera.position.set(c.pos[0], c.pos[1], c.pos[2]); R.camera.rotation.set(0, 0, 0); R.camera.lookAt(c.at[0], c.at[1], c.at[2]); R.camera.updateMatrixWorld(); }
       window.__ground.visible = !!o.ground;
+      window.__gsAtDraw = IB.GunSkins.time.value;   // the gun-skin time uniform this frame is drawn with
       if (window.__preDraw) window.__preDraw();
       if (o.plain) {
         R.scene.traverse(x => { if ((x.isMesh || x.isPoints || x.isLine || x.isSprite) && x.visible && !isActor(x)) { x.visible = false; hidden.push(x); } });
@@ -106,7 +107,7 @@ const BG = 0x7C8794;
       const cu = {}; Object.keys(IB.Post.M.comp.uniforms).forEach(k => { cu[k] = val(IB.Post.M.comp.uniforms[k].value); });
       const cc = new THREE.Color(); R.renderer.getClearColor(cc);
       Object.assign(out, { camera: cam(R.camera), vmCam: cam(R.vmCam), sun: { color: val(R.sun.color), pos: val(R.sun.position), intensity: R.sun.intensity }, vmSun: { color: val(R.vmSun.color), pos: val(R.vmSun.position), intensity: R.vmSun.intensity },
-        U, vmLight: { lo: val(IB.GunSkins.vmLight.uVmAmbLo.value), hi: val(IB.GunSkins.vmLight.uVmAmbHi.value), flash: val(IB.GunSkins.vmLight.uVmFlash.value) }, gsTime: IB.GunSkins.time.value,
+        U, vmLight: { lo: val(IB.GunSkins.vmLight.uVmAmbLo.value), hi: val(IB.GunSkins.vmLight.uVmAmbHi.value), flash: val(IB.GunSkins.vmLight.uVmFlash.value) }, gsTime: IB.GunSkins.time.value, gsAtDraw: window.__gsAtDraw, wsT: G.ws.t,
         outline: { world: ol(R.worldOutline), robot: ol(R.robotOutline), vm: ol(R.vmOutline) }, cloak: R.cloak.value, robotHull: R.robotHull.value,
         post: { on: IB.Post.on, mode: IB.Post.mode, samples: IB.Post.samples, w: IB.Post.w, h: IB.Post.h, bloomAmt: IB.Post.bloomAmt, comp: cu, thr: IB.Post.M.bright.uniforms.uThr.value, knee: IB.Post.M.bright.uniforms.uKnee.value },
         look: IB.Look.cur, fog: { color: val(R.scene.fog.color), near: R.scene.fog.near, far: R.scene.fog.far }, clear: val(cc), size: [R.width, R.height], tier: R.tier, opt: Object.assign({}, window.__opt), gradient: Array.from(R.gradient.image.data) });
@@ -152,12 +153,15 @@ const BG = 0x7C8794;
   const shoot = async (name, opt) => {
     // opt: { ground, vm, grain, plain }  -> <name>-raw.png (no post), <name>.png (post), <name>.json
     const base = Object.assign({ plain: true, ground: false, vm: true, grain: false, cam: null }, opt || {});
+    // One game step, drawn twice: with post (<name>.png), then the SAME state again through the identity composite
+    // (<name>-raw.png). The dump is taken between the two, so post frame, raw frame and dump are one moment
+    // (earlier versions stepped the game between the two screenshots: animated troopers moved by one frame).
     await pg.evaluate((o) => { Object.assign(window.__opt, o, { raw: false }); __step(1); }, base);
     await pg.screenshot({ path: path.join(OUT, name + '.png'), type: 'png', timeout: 300000 });
-    await pg.evaluate(() => { window.__opt.raw = true; __step(1); });
+    const dump = await pg.evaluate(() => window.__lookDump());
+    await pg.evaluate(() => { const G = IB.Game; window.__opt.raw = true; IB.Render.render(G.mode === 'play' ? !G.dead && !G.ws.hidden : G.mode === 'title'); });
     await pg.screenshot({ path: path.join(OUT, name + '-raw.png'), type: 'png', timeout: 300000 });
     await pg.evaluate(() => { window.__opt.raw = false; });
-    const dump = await pg.evaluate(() => window.__lookDump());
     fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify(dump));
     S.log('shot', name, 'objects', dump.objects.length, pg.logs.slice(-2).join(' | '));
   };
@@ -175,7 +179,9 @@ const BG = 0x7C8794;
     const VM = [['rivet', {}, 'vm-rivet'], ['pip', {}, 'vm-pip'], ['rivet', { aim: 1 }, 'vm-rivet-ads'], ['rivet', { tier: 'green' }, 'vm-rivet-green'], ['rivet', { tier: 'blue' }, 'vm-rivet-blue'],
       ['rivet', { tier: 'purple' }, 'vm-rivet-purple'], ['rivet', { tier: 'orange' }, 'vm-rivet-orange'], ['pip', { tier: 'orange' }, 'vm-pip-orange'], ['pip', { tier: 'purple' }, 'vm-pip-purple'],
       ['handcannon', {}, 'vm-handcannon'], ['railspike', { tier: 'orange' }, 'vm-railspike-orange'], ['hornet', { tier: 'orange' }, 'vm-hornet-orange'], ['whisk', { tier: 'orange' }, 'vm-whisk-orange'], ['triplet', { tier: 'orange' }, 'vm-triplet-orange'], ['needle', { tier: 'orange' }, 'vm-needle-orange']];
+    const VMS = process.env.VMS ? process.env.VMS.split(',') : null;   // VMS=vm-pip,vm-hornet-orange: only these
     for (const [id, o, name] of VM) {
+      if (VMS && !VMS.includes(name)) continue;
       await setFrozen(id, 'Idle', 0, o);
       await shoot(name, {});
       if (name === 'vm-rivet' || name === 'vm-pip') await shoot(name + '-ground', { ground: true });

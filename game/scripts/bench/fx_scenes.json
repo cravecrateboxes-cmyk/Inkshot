@@ -1,0 +1,2392 @@
+{
+ "doc": "Shared effect scenes of the fx bench (scripts/bench/fx_ref.js drives Inkbolt, fx_bench.gd drives Godot). A call is [function, args...]. Arg forms: {p:[ahead, side, y]} -> x, y, z ; {xz:[ahead, side]} -> x, z ; {dir:[fwd, up, right]} -> dx, dy, dz ; {dirxz:[fwd, right]} -> dx, dz ; {robot:{id, type, p, ...}} a robot ; {v3:{p}} a point object ; {u:1} JS undefined ; {o:{...}} plain object. Positions are relative to the stage camera: metres ahead, metres to the right, height.",
+ "scenes": [
+  {
+   "name": "explode_1",
+   "group": "explosions",
+   "labels": "crawler | gunner | bomber",
+   "seed": 101,
+   "frames": [
+    2,
+    5,
+    9,
+    16,
+    30,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       -6,
+       0.5
+      ]
+     },
+     "crawler",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       0,
+       0.55
+      ]
+     },
+     "gunner",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       6,
+       0.5
+      ]
+     },
+     "bomber",
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "name": "explode_2",
+   "group": "explosions",
+   "labels": "drone | soldier | blader",
+   "seed": 102,
+   "frames": [
+    2,
+    5,
+    9,
+    16,
+    30,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       -6,
+       0.5
+      ]
+     },
+     "drone",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       0,
+       0.95
+      ]
+     },
+     "soldier",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       6,
+       0.55
+      ]
+     },
+     "blader",
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "name": "explode_3",
+   "group": "explosions",
+   "labels": "mech | hawk | jet",
+   "seed": 103,
+   "frames": [
+    2,
+    5,
+    9,
+    16,
+    30,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       -6,
+       0.95
+      ]
+     },
+     "mech",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       0,
+       0.4
+      ]
+     },
+     "hawk",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       11,
+       6,
+       1.0
+      ]
+     },
+     "jet",
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "name": "explode_4",
+   "group": "explosions",
+   "labels": "blast R 3.2 | canister blast R 3.4 | big",
+   "seed": 104,
+   "frames": [
+    2,
+    5,
+    9,
+    16,
+    30,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.blast",
+     {
+      "p": [
+       14,
+       -8,
+       0.45
+      ]
+     },
+     3.2,
+     "bomber"
+    ],
+    [
+     "Boom.blast",
+     {
+      "p": [
+       14,
+       0,
+       0.5
+      ]
+     },
+     3.4,
+     "canister"
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       14,
+       8,
+       0.6
+      ]
+     },
+     "big",
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "name": "explode_5",
+   "group": "explosions",
+   "labels": "chain burst R 4 | pop | grenadier | rocketeer",
+   "seed": 105,
+   "frames": [
+    2,
+    5,
+    9,
+    16,
+    30,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.chainBurst",
+     {
+      "xz": [
+       12,
+       -7
+      ]
+     },
+     4
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       12,
+       -2,
+       0.5
+      ]
+     },
+     "pop",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       12,
+       2.5,
+       0.95
+      ]
+     },
+     "grenadier",
+     1,
+     false
+    ],
+    [
+     "Boom.explode",
+     {
+      "p": [
+       12,
+       7.5,
+       0.95
+      ]
+     },
+     "rocketeer",
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "name": "explode_L9",
+   "group": "explosions",
+   "labels": "level 9 (intensity 2.2): gunner | blast R 3.2, with scrap chain pops",
+   "seed": 106,
+   "level": 9,
+   "frames": [
+    2,
+    6,
+    12,
+    22,
+    36,
+    60
+   ],
+   "calls": [
+    [
+     "Boom.explode",
+     {
+      "p": [
+       13,
+       -5,
+       0.55
+      ]
+     },
+     "gunner",
+     1,
+     false
+    ],
+    [
+     "Boom.blast",
+     {
+      "p": [
+       13,
+       5,
+       0.45
+      ]
+     },
+     3.2,
+     "bomber"
+    ]
+   ]
+  },
+  {
+   "name": "death_1",
+   "group": "explosions",
+   "labels": "robotDeath: drone shot out of the air (falls, blows up on the floor) | soldier (helmet pops, shield burst) | blader with Voltaxe",
+   "seed": 107,
+   "frames": [
+    2,
+    10,
+    24,
+    34,
+    42,
+    70
+   ],
+   "calls": [
+    [
+     "Boom.robotDeath",
+     {
+      "robot": {
+       "id": "a",
+       "type": "drone",
+       "p": [
+        10,
+        -5,
+        2.2
+       ]
+      }
+     },
+     false
+    ],
+    [
+     "Boom.robotDeath",
+     {
+      "robot": {
+       "id": "b",
+       "type": "soldier",
+       "p": [
+        10,
+        0,
+        0
+       ],
+       "helm": "B",
+       "maxShield": 40,
+       "tintHex": 10397104
+      }
+     },
+     false
+    ],
+    [
+     "Boom.robotDeath",
+     {
+      "robot": {
+       "id": "c",
+       "type": "blader",
+       "p": [
+        10,
+        5,
+        0
+       ],
+       "weaponId": "eaxe"
+      }
+     },
+     false
+    ]
+   ]
+  },
+  {
+   "name": "impact_look_a",
+   "group": "impacts",
+   "labels": "Boom.impact by surface: metal | glass | water | concrete | wood",
+   "seed": 111,
+   "frames": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    30
+   ],
+   "calls": [
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       -1.6,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 2
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       -0.8,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 11
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       0,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 14
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       0.8,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 1
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       1.6,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 4
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "name": "impact_look_b",
+   "group": "impacts",
+   "labels": "Boom.impact by surface: soil | fabric | snow | brick | emissive",
+   "seed": 112,
+   "frames": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    30
+   ],
+   "calls": [
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       -1.6,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 6
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       -0.8,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 5
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       0,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 13
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       0.8,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 9
+      }
+     }
+    ],
+    [
+     "Boom.impact",
+     {
+      "p": [
+       3,
+       1.6,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     {
+      "o": {
+       "cls": 15
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "name": "impact_fx",
+   "group": "impacts",
+   "labels": "fx.js on the floor: impact (hole) | impact (hole + splat) | decal scorch | decal splat | puff | chunk",
+   "seed": 113,
+   "pitch": -0.42,
+   "frames": [
+    1,
+    3,
+    6,
+    12,
+    24,
+    45
+   ],
+   "calls": [
+    [
+     "FX.impact",
+     {
+      "p": [
+       3,
+       -1.5,
+       0
+      ]
+     },
+     0,
+     1,
+     0,
+     false
+    ],
+    [
+     "FX.impact",
+     {
+      "p": [
+       3,
+       -0.9,
+       0
+      ]
+     },
+     0,
+     1,
+     0,
+     true
+    ],
+    [
+     "FX.decal",
+     {
+      "p": [
+       3.4,
+       0,
+       0
+      ]
+     },
+     0,
+     1,
+     0,
+     "scorch",
+     1.2
+    ],
+    [
+     "FX.decal",
+     {
+      "p": [
+       3,
+       0.9,
+       0
+      ]
+     },
+     0,
+     1,
+     0,
+     "splat",
+     0.75
+    ],
+    [
+     "FX.puff",
+     {
+      "p": [
+       3,
+       1.6,
+       0.5
+      ]
+     },
+     8,
+     16755230,
+     0.15,
+     0.5,
+     3,
+     0
+    ],
+    [
+     "FX.chunk",
+     {
+      "p": [
+       4.2,
+       -0.4,
+       0.5
+      ]
+     },
+     6,
+     5
+    ]
+   ]
+  },
+  {
+   "name": "hits",
+   "group": "impacts",
+   "labels": "robotHit body | robotHit core | boltHit | sparks | robot muzzle | zap",
+   "seed": 114,
+   "frames": [
+    1,
+    2,
+    4,
+    7,
+    12,
+    20
+   ],
+   "calls": [
+    [
+     "Boom.robotHit",
+     {
+      "robot": {
+       "id": "a",
+       "type": "gunner",
+       "p": [
+        3,
+        -2,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       3,
+       -2,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       1,
+       0,
+       0
+      ]
+     },
+     "body",
+     false
+    ],
+    [
+     "Boom.robotHit",
+     {
+      "robot": {
+       "id": "a",
+       "type": "gunner",
+       "p": [
+        3,
+        -1.2,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       3,
+       -1.2,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       1,
+       0,
+       0
+      ]
+     },
+     "core",
+     false
+    ],
+    [
+     "Boom.boltHit",
+     {
+      "p": [
+       3,
+       -0.4,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     }
+    ],
+    [
+     "Boom.sparks",
+     {
+      "p": [
+       3,
+       0.4,
+       1.3
+      ]
+     },
+     {
+      "dir": [
+       -1,
+       0,
+       0
+      ]
+     },
+     8,
+     {
+      "u": 1
+     }
+    ],
+    [
+     "Boom.muzzle",
+     {
+      "p": [
+       3,
+       1.2,
+       1.3
+      ]
+     },
+     0.4
+    ],
+    [
+     "Boom.zap",
+     {
+      "p": [
+       3,
+       2,
+       1.3
+      ]
+     },
+     0.5,
+     {
+      "u": 1
+     }
+    ]
+   ]
+  },
+  {
+   "name": "tracers",
+   "group": "tracers",
+   "labels": "Boom.tracer: rifle (Standard) | sniper (heavy) | Rare tint | Legendary tint ; FX.tracer (plain)",
+   "seed": 115,
+   "frames": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    8
+   ],
+   "calls": [
+    [
+     "Boom.tracer",
+     {
+      "p": [
+       0.8,
+       -0.5,
+       1.35
+      ]
+     },
+     {
+      "p": [
+       40,
+       -6,
+       1.6
+      ]
+     },
+     {
+      "o": {
+       "id": "rivet",
+       "cls": "rifle",
+       "tier": "gray"
+      }
+     }
+    ],
+    [
+     "Boom.tracer",
+     {
+      "p": [
+       0.8,
+       -0.2,
+       1.35
+      ]
+     },
+     {
+      "p": [
+       40,
+       -2,
+       1.6
+      ]
+     },
+     {
+      "o": {
+       "id": "longtom",
+       "cls": "sniper",
+       "tier": "gray"
+      }
+     }
+    ],
+    [
+     "Boom.tracer",
+     {
+      "p": [
+       0.8,
+       0.2,
+       1.35
+      ]
+     },
+     {
+      "p": [
+       40,
+       2,
+       1.6
+      ]
+     },
+     {
+      "o": {
+       "id": "rivet",
+       "cls": "rifle",
+       "tier": "blue"
+      }
+     }
+    ],
+    [
+     "Boom.tracer",
+     {
+      "p": [
+       0.8,
+       0.5,
+       1.35
+      ]
+     },
+     {
+      "p": [
+       40,
+       6,
+       1.6
+      ]
+     },
+     {
+      "o": {
+       "id": "rivet",
+       "cls": "rifle",
+       "tier": "orange"
+      }
+     }
+    ],
+    [
+     "FX.tracer",
+     {
+      "p": [
+       0.8,
+       0,
+       1.2
+      ]
+     },
+     {
+      "p": [
+       30,
+       0,
+       0.6
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "name": "arcs",
+   "group": "status",
+   "labels": "arc | lightning | statusFx shock x3 | statusFx acid x3",
+   "seed": 116,
+   "frames": [
+    1,
+    2,
+    4,
+    7,
+    12,
+    20
+   ],
+   "calls": [
+    [
+     "Boom.arc",
+     {
+      "p": [
+       4,
+       -3,
+       0.8
+      ]
+     },
+     {
+      "p": [
+       4,
+       -1.8,
+       1.6
+      ]
+     },
+     {
+      "u": 1
+     },
+     0.3,
+     0.6
+    ],
+    [
+     "Boom.lightning",
+     {
+      "p": [
+       4,
+       -1.2,
+       0.7
+      ]
+     },
+     {
+      "p": [
+       4.5,
+       0.2,
+       1.5
+      ]
+     }
+    ],
+    [
+     "Boom.statusFx",
+     "shock",
+     {
+      "robot": {
+       "id": "a",
+       "type": "crawler",
+       "p": [
+        4,
+        1.3,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       4,
+       1.0,
+       0.6
+      ]
+     },
+     0.42,
+     0.12,
+     0.86
+    ],
+    [
+     "Boom.statusFx",
+     "shock",
+     {
+      "robot": {
+       "id": "a",
+       "type": "crawler",
+       "p": [
+        4,
+        1.3,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       4,
+       1.6,
+       0.5
+      ]
+     },
+     0.42,
+     0.12,
+     0.86
+    ],
+    [
+     "Boom.statusFx",
+     "shock",
+     {
+      "robot": {
+       "id": "a",
+       "type": "crawler",
+       "p": [
+        4,
+        1.3,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       3.7,
+       1.3,
+       0.7
+      ]
+     },
+     0.42,
+     0.12,
+     0.86
+    ],
+    [
+     "Boom.statusFx",
+     "acid",
+     {
+      "robot": {
+       "id": "b",
+       "type": "gunner",
+       "p": [
+        4,
+        2.8,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       4,
+       2.5,
+       0.7
+      ]
+     },
+     0.44,
+     0.22,
+     0.86
+    ],
+    [
+     "Boom.statusFx",
+     "acid",
+     {
+      "robot": {
+       "id": "b",
+       "type": "gunner",
+       "p": [
+        4,
+        2.8,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       4,
+       3.1,
+       0.6
+      ]
+     },
+     0.44,
+     0.22,
+     0.86
+    ],
+    [
+     "Boom.statusFx",
+     "acid",
+     {
+      "robot": {
+       "id": "b",
+       "type": "gunner",
+       "p": [
+        4,
+        2.8,
+        0
+       ]
+      }
+     },
+     {
+      "p": [
+       3.7,
+       2.8,
+       0.8
+      ]
+     },
+     0.44,
+     0.22,
+     0.86
+    ]
+   ]
+  },
+  {
+   "name": "status",
+   "group": "status",
+   "labels": "IB.Status on (hidden) robots: shock on a crawler (left) | acid on a gunner (right), with their damage numbers",
+   "seed": 117,
+   "frames": [
+    8,
+    16,
+    26,
+    40,
+    55,
+    75
+   ],
+   "calls": [
+    [
+     "Status.apply",
+     {
+      "robot": {
+       "id": "a",
+       "type": "crawler",
+       "p": [
+        5,
+        -1.5,
+        0
+       ],
+       "real": true
+      }
+     },
+     "shock",
+     5,
+     30
+    ],
+    [
+     "Status.apply",
+     {
+      "robot": {
+       "id": "b",
+       "type": "gunner",
+       "p": [
+        5,
+        1.5,
+        0
+       ],
+       "real": true
+      }
+     },
+     "acid",
+     5,
+     30
+    ]
+   ]
+  },
+  {
+   "name": "dmgnum",
+   "group": "numbers",
+   "labels": "damage numbers: hit 24 | core 57 | crit 128 | shock 7 | acid 9",
+   "seed": 118,
+   "hud": true,
+   "frames": [
+    2,
+    5,
+    9,
+    20,
+    36,
+    48
+   ],
+   "calls": [
+    [
+     "FX.damageNumber",
+     {
+      "p": [
+       6,
+       -3.2,
+       1.6
+      ]
+     },
+     24,
+     "hit"
+    ],
+    [
+     "FX.damageNumber",
+     {
+      "p": [
+       6,
+       -1.6,
+       1.6
+      ]
+     },
+     57,
+     "core"
+    ],
+    [
+     "FX.damageNumber",
+     {
+      "p": [
+       6,
+       0,
+       1.6
+      ]
+     },
+     128,
+     "crit"
+    ],
+    [
+     "FX.damageNumber",
+     {
+      "p": [
+       6,
+       1.6,
+       1.6
+      ]
+     },
+     7,
+     "shock"
+    ],
+    [
+     "FX.damageNumber",
+     {
+      "p": [
+       6,
+       3.2,
+       1.6
+      ]
+     },
+     9,
+     "acid"
+    ]
+   ]
+  },
+  {
+   "name": "gate_shatter",
+   "group": "world",
+   "labels": "gateSlam (w 3) | shatter metal",
+   "seed": 119,
+   "frames": [
+    2,
+    6,
+    12,
+    20,
+    35,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.gateSlam",
+     {
+      "o": {
+       "gate": [
+        9,
+        -4.5
+       ],
+       "w": 3
+      }
+     }
+    ],
+    [
+     "Boom.shatter",
+     {
+      "p": [
+       9,
+       3.5,
+       1.1
+      ]
+     },
+     1.4,
+     2.2,
+     {
+      "dirxz": [
+       0,
+       1
+      ]
+     },
+     {
+      "dirxz": [
+       -1,
+       0
+      ]
+     },
+     "metal",
+     {
+      "u": 1
+     },
+     {
+      "u": 1
+     }
+    ]
+   ]
+  },
+  {
+   "name": "shatter_2",
+   "group": "world",
+   "labels": "shatter glass | mesh | field",
+   "seed": 120,
+   "frames": [
+    2,
+    6,
+    12,
+    20,
+    35,
+    55
+   ],
+   "calls": [
+    [
+     "Boom.shatter",
+     {
+      "p": [
+       9,
+       -5,
+       1.1
+      ]
+     },
+     1.4,
+     2.2,
+     {
+      "dirxz": [
+       0,
+       1
+      ]
+     },
+     {
+      "dirxz": [
+       -1,
+       0
+      ]
+     },
+     "glass",
+     {
+      "u": 1
+     },
+     {
+      "u": 1
+     }
+    ],
+    [
+     "Boom.shatter",
+     {
+      "p": [
+       9,
+       0,
+       1.1
+      ]
+     },
+     1.4,
+     2.2,
+     {
+      "dirxz": [
+       0,
+       1
+      ]
+     },
+     {
+      "dirxz": [
+       -1,
+       0
+      ]
+     },
+     "mesh",
+     {
+      "u": 1
+     },
+     {
+      "u": 1
+     }
+    ],
+    [
+     "Boom.shatter",
+     {
+      "p": [
+       9,
+       5,
+       1.1
+      ]
+     },
+     1.4,
+     2.2,
+     {
+      "dirxz": [
+       0,
+       1
+      ]
+     },
+     {
+      "dirxz": [
+       -1,
+       0
+      ]
+     },
+     "field",
+     {
+      "u": 1
+     },
+     {
+      "u": 1
+     }
+    ]
+   ]
+  },
+  {
+   "name": "dustline_zone",
+   "group": "world",
+   "labels": "dustLine (plank) | zoneClear confetti at a gate",
+   "seed": 121,
+   "frames": [
+    2,
+    8,
+    16,
+    30,
+    50,
+    80
+   ],
+   "calls": [
+    [
+     "Boom.dustLine",
+     {
+      "p": [
+       7,
+       -5,
+       0.15
+      ]
+     },
+     {
+      "p": [
+       9,
+       -2,
+       0.15
+      ]
+     },
+     1
+    ],
+    [
+     "Boom.zoneClear",
+     {
+      "o": {
+       "gate": [
+        10,
+        3.5
+       ],
+       "w": 3
+      }
+     },
+     false
+    ]
+   ]
+  },
+  {
+   "name": "fireworks",
+   "group": "world",
+   "labels": "zoneClear, level cleared: fireworks + confetti shower",
+   "seed": 122,
+   "pitch": 0.18,
+   "frames": [
+    8,
+    20,
+    40,
+    60,
+    85,
+    110
+   ],
+   "calls": [
+    [
+     "Boom.zoneClear",
+     {
+      "o": {
+       "gate": [
+        16,
+        0
+       ],
+       "w": 3
+      }
+     },
+     true
+    ]
+   ]
+  },
+  {
+   "name": "words_1",
+   "group": "words",
+   "labels": "words 0-5: KRAK! BLAM! ZZAP! KA-BOOM! KRUNCH! POW!",
+   "seed": 123,
+   "frames": [
+    1,
+    3,
+    6,
+    12,
+    30,
+    44
+   ],
+   "calls": [
+    [
+     "Boom.word",
+     0,
+     {
+      "p": [
+       8,
+       -5,
+       2.6
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     1,
+     {
+      "p": [
+       8,
+       0,
+       2.6
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     2,
+     {
+      "p": [
+       8,
+       5,
+       2.6
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     3,
+     {
+      "p": [
+       8,
+       -5,
+       0.9
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     4,
+     {
+      "p": [
+       8,
+       0,
+       0.9
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     5,
+     {
+      "p": [
+       8,
+       5,
+       0.9
+      ]
+     },
+     2,
+     true
+    ]
+   ]
+  },
+  {
+   "name": "words_2",
+   "group": "words",
+   "labels": "words 6-11: BOOM! FWOOM! CLANG! WHAM! KA-CHUNK! KA-POW!",
+   "seed": 124,
+   "frames": [
+    1,
+    3,
+    6,
+    12,
+    30,
+    44
+   ],
+   "calls": [
+    [
+     "Boom.word",
+     6,
+     {
+      "p": [
+       8,
+       -5,
+       2.6
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     7,
+     {
+      "p": [
+       8,
+       0,
+       2.6
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     8,
+     {
+      "p": [
+       8,
+       5,
+       2.6
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     9,
+     {
+      "p": [
+       8,
+       -5,
+       0.9
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     10,
+     {
+      "p": [
+       8,
+       0,
+       0.9
+      ]
+     },
+     2,
+     true
+    ],
+    [
+     "Boom.word",
+     11,
+     {
+      "p": [
+       8,
+       5,
+       0.9
+      ]
+     },
+     2,
+     true
+    ]
+   ]
+  },
+  {
+   "name": "canister",
+   "group": "world",
+   "labels": "explosive canisters: intact | shot (fuse lit: blink, red reach ring, hiss) then its blast",
+   "seed": 125,
+   "level": 3,
+   "cans": [
+    [
+     9,
+     -4
+    ],
+    [
+     9,
+     3
+    ]
+   ],
+   "frames": [
+    2,
+    14,
+    28,
+    40,
+    50,
+    75
+   ],
+   "calls": [
+    [
+     "Boom.hitCan",
+     1,
+     30
+    ]
+   ]
+  },
+  {
+   "name": "gems",
+   "group": "drops",
+   "labels": "gems (FX.dropGem + gemBurst): chip | shard | core",
+   "seed": 126,
+   "pitch": -0.3,
+   "frames": [
+    2,
+    8,
+    16,
+    30,
+    45,
+    70
+   ],
+   "calls": [
+    [
+     "FX.dropGem",
+     "chip",
+     {
+      "p": [
+       4,
+       -1.2,
+       0.5
+      ]
+     },
+     0
+    ],
+    [
+     "FX.dropGem",
+     "shard",
+     {
+      "p": [
+       4,
+       0,
+       0.5
+      ]
+     },
+     0
+    ],
+    [
+     "FX.dropGem",
+     "core",
+     {
+      "p": [
+       4,
+       1.2,
+       0.5
+      ]
+     },
+     0
+    ]
+   ]
+  },
+  {
+   "name": "drops_gear",
+   "group": "drops",
+   "labels": "gear drops: Common grip | Rare shield cell | Epic scope | Legendary acid muzzle",
+   "seed": 127,
+   "frames": [
+    3,
+    8,
+    14,
+    30,
+    60,
+    90
+   ],
+   "calls": [
+    [
+     "Drops.spawn",
+     {
+      "o": {
+       "id": "g1",
+       "type": "grip",
+       "rarity": "common",
+       "name": "Grip"
+      }
+     },
+     {
+      "xz": [
+       7,
+       -4.5
+      ]
+     },
+     0
+    ],
+    [
+     "Drops.spawn",
+     {
+      "o": {
+       "id": "g2",
+       "type": "shield",
+       "rarity": "rare",
+       "name": "Shield"
+      }
+     },
+     {
+      "xz": [
+       7,
+       -1.5
+      ]
+     },
+     0
+    ],
+    [
+     "Drops.spawn",
+     {
+      "o": {
+       "id": "g3",
+       "type": "scope",
+       "rarity": "epic",
+       "name": "Scope"
+      }
+     },
+     {
+      "xz": [
+       7,
+       1.5
+      ]
+     },
+     0
+    ],
+    [
+     "Drops.spawn",
+     {
+      "o": {
+       "id": "g4",
+       "type": "acid",
+       "rarity": "legendary",
+       "name": "Acid"
+      }
+     },
+     {
+      "xz": [
+       7,
+       4.5
+      ]
+     },
+     0
+    ]
+   ]
+  },
+  {
+   "name": "wdrops_1",
+   "group": "drops",
+   "labels": "weapon drops: Standard rivet | Tuned pip | Rare rivet",
+   "seed": 128,
+   "frames": [
+    3,
+    10,
+    20,
+    30,
+    60,
+    90
+   ],
+   "calls": [
+    [
+     "WD.layDown",
+     {
+      "o": {
+       "id": "rivet",
+       "tier": "gray",
+       "level": 3
+      }
+     },
+     {
+      "xz": [
+       9,
+       -5
+      ]
+     },
+     0
+    ],
+    [
+     "WD.layDown",
+     {
+      "o": {
+       "id": "pip",
+       "tier": "green",
+       "level": 3
+      }
+     },
+     {
+      "xz": [
+       9,
+       0
+      ]
+     },
+     0
+    ],
+    [
+     "WD.layDown",
+     {
+      "o": {
+       "id": "rivet",
+       "tier": "blue",
+       "level": 3
+      }
+     },
+     {
+      "xz": [
+       9,
+       5
+      ]
+     },
+     0
+    ]
+   ]
+  },
+  {
+   "name": "wdrops_2",
+   "group": "drops",
+   "labels": "weapon drops: Epic pip | Legendary rivet | melee katana (gold)",
+   "seed": 129,
+   "frames": [
+    3,
+    10,
+    20,
+    30,
+    60,
+    90
+   ],
+   "calls": [
+    [
+     "WD.layDown",
+     {
+      "o": {
+       "id": "pip",
+       "tier": "purple",
+       "level": 3
+      }
+     },
+     {
+      "xz": [
+       9,
+       -5
+      ]
+     },
+     0
+    ],
+    [
+     "WD.layDown",
+     {
+      "o": {
+       "id": "rivet",
+       "tier": "orange",
+       "level": 3
+      }
+     },
+     {
+      "xz": [
+       9,
+       0
+      ]
+     },
+     0
+    ],
+    [
+     "WD.melee",
+     "katana",
+     {
+      "xz": [
+       9,
+       5
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "name": "skill_pool",
+   "group": "skills",
+   "labels": "Hazard acid pools (SkillFX.acidPool): R 1.3 | R 2.2",
+   "seed": 130,
+   "pitch": -0.3,
+   "skills": {
+    "hazard": 1
+   },
+   "frames": [
+    3,
+    10,
+    30,
+    90,
+    200,
+    290
+   ],
+   "calls": [
+    [
+     "SkillFX.acidPool",
+     {
+      "xz": [
+       5,
+       -2.2
+      ]
+     },
+     6,
+     5,
+     1.3
+    ],
+    [
+     "SkillFX.acidPool",
+     {
+      "xz": [
+       6,
+       2.2
+      ]
+     },
+     6,
+     5,
+     2.2
+    ]
+   ]
+  },
+  {
+   "name": "skill_coat_chain",
+   "group": "skills",
+   "labels": "Hydrate coat on the (hidden) left robot, then Chain Reaction on the group of three (hidden robots)",
+   "seed": 131,
+   "skills": {
+    "hydrate": 1,
+    "chainreaction": 1
+   },
+   "force": {
+    "stream": 0,
+    "ricochet": 0,
+    "hazard": 0,
+    "hydrate": 1,
+    "chain": 1
+   },
+   "frames": [
+    2,
+    6,
+    12,
+    24,
+    40,
+    60
+   ],
+   "calls": [
+    [
+     "SkillFX.touch",
+     {
+      "robot": {
+       "id": "b",
+       "type": "gunner",
+       "p": [
+        8,
+        0.5,
+        0
+       ],
+       "real": true
+      }
+     }
+    ],
+    [
+     "SkillFX.touch",
+     {
+      "robot": {
+       "id": "c",
+       "type": "crawler",
+       "p": [
+        9.5,
+        -0.5,
+        0
+       ],
+       "real": true
+      }
+     }
+    ],
+    [
+     "SkillFX.onHit",
+     {
+      "robot": {
+       "id": "a",
+       "type": "crawler",
+       "p": [
+        8,
+        -1.5,
+        0
+       ],
+       "real": true
+      }
+     },
+     20,
+     "body",
+     false,
+     {
+      "v3": [
+       8,
+       -1.5,
+       0.5
+      ]
+     },
+     {
+      "u": 1
+     },
+     {
+      "o": {
+       "ox": 0,
+       "oy": 0,
+       "oz": 0,
+       "dx": 0,
+       "dy": 0,
+       "dz": -1,
+       "t": 5,
+       "wt": 5.1,
+       "def": null
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "name": "screen_hurt",
+   "group": "screen",
+   "labels": "screen ink: hurt 30 (splats + drips) and a blast kick (impact lines + flash)",
+   "seed": 132,
+   "frames": [
+    1,
+    4,
+    9,
+    30,
+    70,
+    110
+   ],
+   "calls": [
+    [
+     "Screen.hurt",
+     30,
+     false
+    ],
+    [
+     "Screen.kick",
+     1
+    ]
+   ]
+  },
+  {
+   "name": "screen_low",
+   "group": "screen",
+   "labels": "screen ink: low health (18 %): vignette, corner ink, heartbeat",
+   "seed": 133,
+   "health": 0.18,
+   "frames": [
+    20,
+    60,
+    64,
+    75,
+    120
+   ],
+   "calls": []
+  },
+  {
+   "name": "screen_death",
+   "group": "screen",
+   "labels": "screen ink: death slap",
+   "seed": 134,
+   "frames": [
+    2,
+    8,
+    30,
+    90,
+    150
+   ],
+   "calls": [
+    [
+     "Screen.hurt",
+     60,
+     true
+    ]
+   ]
+  },
+  {
+   "name": "onfire",
+   "group": "muzzle",
+   "labels": "Boom.onFire muzzle smoke wisps: revolver | shotgun | revolver",
+   "seed": 135,
+   "frames": [
+    2,
+    6,
+    12,
+    20,
+    30
+   ],
+   "calls": [
+    [
+     "Boom.onFire",
+     {
+      "o": {
+       "cur": null
+      }
+     },
+     {
+      "o": {
+       "id": "sixer",
+       "cls": "pistol",
+       "action": "revolver",
+       "fire": "semi"
+      }
+     }
+    ],
+    [
+     "Boom.onFire",
+     {
+      "o": {
+       "cur": null
+      }
+     },
+     {
+      "o": {
+       "id": "scrapper",
+       "cls": "shotgun",
+       "action": "",
+       "fire": "semi"
+      }
+     }
+    ],
+    [
+     "Boom.onFire",
+     {
+      "o": {
+       "cur": null
+      }
+     },
+     {
+      "o": {
+       "id": "sixer",
+       "cls": "pistol",
+       "action": "revolver",
+       "fire": "semi"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "name": "muzzle_classes",
+   "group": "muzzle",
+   "labels": "player muzzle flash by class (weapons.js): pistol smg rifle sniper shotgun rocket handcannon ; frame 1 full (flash time 0.055 s), frame 3 the smaller second stage without the cone",
+   "seed": 136,
+   "flash": [
+    "pistol",
+    "smg",
+    "rifle",
+    "sniper",
+    "shotgun",
+    "rocket",
+    "handcannon"
+   ],
+   "flash_tier": "gray",
+   "frames": [
+    1,
+    3
+   ],
+   "calls": []
+  },
+  {
+   "name": "muzzle_tier",
+   "group": "muzzle",
+   "labels": "player muzzle flash, Legendary tint: pistol smg rifle sniper shotgun rocket handcannon ; frame 1 full, frame 3 second stage",
+   "seed": 137,
+   "flash": [
+    "pistol",
+    "smg",
+    "rifle",
+    "sniper",
+    "shotgun",
+    "rocket",
+    "handcannon"
+   ],
+   "flash_tier": "orange",
+   "frames": [
+    1,
+    3
+   ],
+   "calls": []
+  }
+ ]
+}

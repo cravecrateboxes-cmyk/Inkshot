@@ -37,7 +37,12 @@ async function kit(pg) {
   });
 }
 const KIT_NOTE = 'review save: level 12 cleared, 4120 gems, arsenal pip buzz rivet handcannon needle whisk, loadout rivet buzz pip, legendary Nova shield + epic vest worn, rivet: legendary grip, rare scope, epic acid, legendary mag';
-const thumbsReady = pg => pg.waitForFunction(() => { const s = [...document.querySelectorAll('#tmGear [data-thumb]')]; return s.length > 10 && s.every(e => e.querySelector('img')); }, null, { timeout: 240000 }).catch(() => console.log('  (thumbs still drawing)'));
+// the item pictures are drawn in the background, one at a time; a shot taken before they are all in shows placeholder
+// silhouettes, so wait for every one (up to 15 min on a loaded box) and fail loudly if they never arrive
+const thumbsReady = async pg => {
+  const ok = await pg.waitForFunction(() => { const s = [...document.querySelectorAll('#tmGear [data-thumb]')]; return s.length > 10 && s.every(e => e.querySelector('img')); }, null, { timeout: 900000, polling: 1000 }).then(() => true, () => false);
+  if (!ok) throw new Error('item pictures never finished drawing: not shooting a half-loaded inventory');
+};
 
 (async () => {
   const S = await session(OUT, Object.assign({ category: 'fieldkit', script: 'fieldkit.js', env: Object.assign({ PLAN }, VIEW ? { VIEW: VIEW.join(',') } : {}) }, VIEW ? { w: VIEW[0], h: VIEW[1] } : {}));
@@ -185,7 +190,11 @@ sheet([i for i in idx if i['kind'] == 'gear'], 'thumbs-gear.jpg', 5)
   if (want('intro')) {
     // the level intro banner (shown for 2.2 s over the first frames of a level); held here so the shot cannot miss it
     await pg.evaluate(() => { const G = IB.Game; IB.Menus.hide(); IB.HUD.show(true); IB.Menus.intro({ level: G.plan.level, name: G.plan.name, zones: G.level.zones.length, line: G.plan.intro }, 600); });
-    await pg.waitForTimeout(900);
+    await pg.waitForTimeout(1500);
+    // headless Chromium does not repaint the new banner over the WebGL canvas until its layer changes: give it one
+    // (it is the last child of <body>, so nothing moves in front of or behind it)
+    await pg.evaluate(() => { document.querySelectorAll('.intro').forEach(e => { e.style.zIndex = 60; }); });
+    await pg.waitForTimeout(1500);
     await shot('level-intro', { menu: 'level intro banner (IB.Menus.intro: level number + zone count, name, one line), over the HUD at level start' });
     await pg.evaluate(() => { document.querySelectorAll('.intro').forEach(e => e.remove()); });
   }

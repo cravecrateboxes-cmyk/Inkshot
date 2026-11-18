@@ -29,16 +29,9 @@ vfx/enemyfire-*.jpg
 enemies/*-close-front.jpg
 enemies/*-close-34.jpg
 enemies/*-close-back.jpg
-# viewmodel: slide is kept for the rifle and the pistol; all tiers of every gun are in fieldkit/thumbs/
-viewmodel/buzz-slide30-slide.jpg
-viewmodel/scrapper-slide30-slide.jpg
-viewmodel/needle-slide30-slide.jpg
-viewmodel/hothead-slide30-slide.jpg
-viewmodel/pip-idle-green.jpg
-viewmodel/pip-idle-blue.jpg
-viewmodel/pip-idle-purple.jpg
-# field kit at 1920x1080: the three tabs and the gun card are kept
+# field kit at 1920x1080: inventory, skills (points spent), character and the gun card are kept
 fieldkit/inventory-worn-shield-card-1920x1080.jpg
 fieldkit/item-card-epic-mag-1920x1080.jpg
 fieldkit/item-card-epic-mag-crop-1920x1080.jpg
 fieldkit/item-card-legendary-vest-1920x1080.jpg
+fieldkit/skills-1920x1080.jpg

@@ -1,0 +1,512 @@
+[
+ {
+  "file": "gun-pip.png",
+  "kind": "gun",
+  "id": "pip"
+ },
+ {
+  "file": "gun-pip-green.png",
+  "kind": "gun",
+  "id": "pip@green"
+ },
+ {
+  "file": "gun-pip-blue.png",
+  "kind": "gun",
+  "id": "pip@blue"
+ },
+ {
+  "file": "gun-pip-purple.png",
+  "kind": "gun",
+  "id": "pip@purple"
+ },
+ {
+  "file": "gun-pip-orange.png",
+  "kind": "gun",
+  "id": "pip@orange"
+ },
+ {
+  "file": "gun-handcannon.png",
+  "kind": "gun",
+  "id": "handcannon"
+ },
+ {
+  "file": "gun-handcannon-green.png",
+  "kind": "gun",
+  "id": "handcannon@green"
+ },
+ {
+  "file": "gun-handcannon-blue.png",
+  "kind": "gun",
+  "id": "handcannon@blue"
+ },
+ {
+  "file": "gun-handcannon-purple.png",
+  "kind": "gun",
+  "id": "handcannon@purple"
+ },
+ {
+  "file": "gun-handcannon-orange.png",
+  "kind": "gun",
+  "id": "handcannon@orange"
+ },
+ {
+  "file": "gun-twintap.png",
+  "kind": "gun",
+  "id": "twintap"
+ },
+ {
+  "file": "gun-twintap-green.png",
+  "kind": "gun",
+  "id": "twintap@green"
+ },
+ {
+  "file": "gun-twintap-blue.png",
+  "kind": "gun",
+  "id": "twintap@blue"
+ },
+ {
+  "file": "gun-twintap-purple.png",
+  "kind": "gun",
+  "id": "twintap@purple"
+ },
+ {
+  "file": "gun-twintap-orange.png",
+  "kind": "gun",
+  "id": "twintap@orange"
+ },
+ {
+  "file": "gun-buzz.png",
+  "kind": "gun",
+  "id": "buzz"
+ },
+ {
+  "file": "gun-buzz-green.png",
+  "kind": "gun",
+  "id": "buzz@green"
+ },
+ {
+  "file": "gun-buzz-blue.png",
+  "kind": "gun",
+  "id": "buzz@blue"
+ },
+ {
+  "file": "gun-buzz-purple.png",
+  "kind": "gun",
+  "id": "buzz@purple"
+ },
+ {
+  "file": "gun-buzz-orange.png",
+  "kind": "gun",
+  "id": "buzz@orange"
+ },
+ {
+  "file": "gun-whisk.png",
+  "kind": "gun",
+  "id": "whisk"
+ },
+ {
+  "file": "gun-whisk-green.png",
+  "kind": "gun",
+  "id": "whisk@green"
+ },
+ {
+  "file": "gun-whisk-blue.png",
+  "kind": "gun",
+  "id": "whisk@blue"
+ },
+ {
+  "file": "gun-whisk-purple.png",
+  "kind": "gun",
+  "id": "whisk@purple"
+ },
+ {
+  "file": "gun-whisk-orange.png",
+  "kind": "gun",
+  "id": "whisk@orange"
+ },
+ {
+  "file": "gun-hornet.png",
+  "kind": "gun",
+  "id": "hornet"
+ },
+ {
+  "file": "gun-hornet-green.png",
+  "kind": "gun",
+  "id": "hornet@green"
+ },
+ {
+  "file": "gun-hornet-blue.png",
+  "kind": "gun",
+  "id": "hornet@blue"
+ },
+ {
+  "file": "gun-hornet-purple.png",
+  "kind": "gun",
+  "id": "hornet@purple"
+ },
+ {
+  "file": "gun-hornet-orange.png",
+  "kind": "gun",
+  "id": "hornet@orange"
+ },
+ {
+  "file": "gun-rivet.png",
+  "kind": "gun",
+  "id": "rivet"
+ },
+ {
+  "file": "gun-rivet-green.png",
+  "kind": "gun",
+  "id": "rivet@green"
+ },
+ {
+  "file": "gun-rivet-blue.png",
+  "kind": "gun",
+  "id": "rivet@blue"
+ },
+ {
+  "file": "gun-rivet-purple.png",
+  "kind": "gun",
+  "id": "rivet@purple"
+ },
+ {
+  "file": "gun-rivet-orange.png",
+  "kind": "gun",
+  "id": "rivet@orange"
+ },
+ {
+  "file": "gun-triplet.png",
+  "kind": "gun",
+  "id": "triplet"
+ },
+ {
+  "file": "gun-triplet-green.png",
+  "kind": "gun",
+  "id": "triplet@green"
+ },
+ {
+  "file": "gun-triplet-blue.png",
+  "kind": "gun",
+  "id": "triplet@blue"
+ },
+ {
+  "file": "gun-triplet-purple.png",
+  "kind": "gun",
+  "id": "triplet@purple"
+ },
+ {
+  "file": "gun-triplet-orange.png",
+  "kind": "gun",
+  "id": "triplet@orange"
+ },
+ {
+  "file": "gun-longtom.png",
+  "kind": "gun",
+  "id": "longtom"
+ },
+ {
+  "file": "gun-longtom-green.png",
+  "kind": "gun",
+  "id": "longtom@green"
+ },
+ {
+  "file": "gun-longtom-blue.png",
+  "kind": "gun",
+  "id": "longtom@blue"
+ },
+ {
+  "file": "gun-longtom-purple.png",
+  "kind": "gun",
+  "id": "longtom@purple"
+ },
+ {
+  "file": "gun-longtom-orange.png",
+  "kind": "gun",
+  "id": "longtom@orange"
+ },
+ {
+  "file": "gun-brick.png",
+  "kind": "gun",
+  "id": "brick"
+ },
+ {
+  "file": "gun-brick-green.png",
+  "kind": "gun",
+  "id": "brick@green"
+ },
+ {
+  "file": "gun-brick-blue.png",
+  "kind": "gun",
+  "id": "brick@blue"
+ },
+ {
+  "file": "gun-brick-purple.png",
+  "kind": "gun",
+  "id": "brick@purple"
+ },
+ {
+  "file": "gun-brick-orange.png",
+  "kind": "gun",
+  "id": "brick@orange"
+ },
+ {
+  "file": "gun-needle.png",
+  "kind": "gun",
+  "id": "needle"
+ },
+ {
+  "file": "gun-needle-green.png",
+  "kind": "gun",
+  "id": "needle@green"
+ },
+ {
+  "file": "gun-needle-blue.png",
+  "kind": "gun",
+  "id": "needle@blue"
+ },
+ {
+  "file": "gun-needle-purple.png",
+  "kind": "gun",
+  "id": "needle@purple"
+ },
+ {
+  "file": "gun-needle-orange.png",
+  "kind": "gun",
+  "id": "needle@orange"
+ },
+ {
+  "file": "gun-scrapper.png",
+  "kind": "gun",
+  "id": "scrapper"
+ },
+ {
+  "file": "gun-scrapper-green.png",
+  "kind": "gun",
+  "id": "scrapper@green"
+ },
+ {
+  "file": "gun-scrapper-blue.png",
+  "kind": "gun",
+  "id": "scrapper@blue"
+ },
+ {
+  "file": "gun-scrapper-purple.png",
+  "kind": "gun",
+  "id": "scrapper@purple"
+ },
+ {
+  "file": "gun-scrapper-orange.png",
+  "kind": "gun",
+  "id": "scrapper@orange"
+ },
+ {
+  "file": "gun-vanguard.png",
+  "kind": "gun",
+  "id": "vanguard"
+ },
+ {
+  "file": "gun-vanguard-green.png",
+  "kind": "gun",
+  "id": "vanguard@green"
+ },
+ {
+  "file": "gun-vanguard-blue.png",
+  "kind": "gun",
+  "id": "vanguard@blue"
+ },
+ {
+  "file": "gun-vanguard-purple.png",
+  "kind": "gun",
+  "id": "vanguard@purple"
+ },
+ {
+  "file": "gun-vanguard-orange.png",
+  "kind": "gun",
+  "id": "vanguard@orange"
+ },
+ {
+  "file": "gun-thunder.png",
+  "kind": "gun",
+  "id": "thunder"
+ },
+ {
+  "file": "gun-thunder-green.png",
+  "kind": "gun",
+  "id": "thunder@green"
+ },
+ {
+  "file": "gun-thunder-blue.png",
+  "kind": "gun",
+  "id": "thunder@blue"
+ },
+ {
+  "file": "gun-thunder-purple.png",
+  "kind": "gun",
+  "id": "thunder@purple"
+ },
+ {
+  "file": "gun-thunder-orange.png",
+  "kind": "gun",
+  "id": "thunder@orange"
+ },
+ {
+  "file": "gun-railspike.png",
+  "kind": "gun",
+  "id": "railspike"
+ },
+ {
+  "file": "gun-railspike-green.png",
+  "kind": "gun",
+  "id": "railspike@green"
+ },
+ {
+  "file": "gun-railspike-blue.png",
+  "kind": "gun",
+  "id": "railspike@blue"
+ },
+ {
+  "file": "gun-railspike-purple.png",
+  "kind": "gun",
+  "id": "railspike@purple"
+ },
+ {
+  "file": "gun-railspike-orange.png",
+  "kind": "gun",
+  "id": "railspike@orange"
+ },
+ {
+  "file": "gun-hothead.png",
+  "kind": "gun",
+  "id": "hothead"
+ },
+ {
+  "file": "gun-hothead-green.png",
+  "kind": "gun",
+  "id": "hothead@green"
+ },
+ {
+  "file": "gun-hothead-blue.png",
+  "kind": "gun",
+  "id": "hothead@blue"
+ },
+ {
+  "file": "gun-hothead-purple.png",
+  "kind": "gun",
+  "id": "hothead@purple"
+ },
+ {
+  "file": "gun-hothead-orange.png",
+  "kind": "gun",
+  "id": "hothead@orange"
+ },
+ {
+  "file": "gun-murmur.png",
+  "kind": "gun",
+  "id": "murmur"
+ },
+ {
+  "file": "gun-murmur-green.png",
+  "kind": "gun",
+  "id": "murmur@green"
+ },
+ {
+  "file": "gun-murmur-blue.png",
+  "kind": "gun",
+  "id": "murmur@blue"
+ },
+ {
+  "file": "gun-murmur-purple.png",
+  "kind": "gun",
+  "id": "murmur@purple"
+ },
+ {
+  "file": "gun-murmur-orange.png",
+  "kind": "gun",
+  "id": "murmur@orange"
+ },
+ {
+  "file": "gun-dagger.png",
+  "kind": "gun",
+  "id": "dagger"
+ },
+ {
+  "file": "gun-nunchucks.png",
+  "kind": "gun",
+  "id": "nunchucks"
+ },
+ {
+  "file": "gun-katana.png",
+  "kind": "gun",
+  "id": "katana"
+ },
+ {
+  "file": "gun-eaxe.png",
+  "kind": "gun",
+  "id": "eaxe"
+ },
+ {
+  "file": "gear-shield.png",
+  "kind": "gear",
+  "id": "shield"
+ },
+ {
+  "file": "gear-grip.png",
+  "kind": "gear",
+  "id": "grip"
+ },
+ {
+  "file": "gear-scope.png",
+  "kind": "gear",
+  "id": "scope"
+ },
+ {
+  "file": "gear-acid.png",
+  "kind": "gear",
+  "id": "acid"
+ },
+ {
+  "file": "gear-shock.png",
+  "kind": "gear",
+  "id": "shock"
+ },
+ {
+  "file": "gear-blast.png",
+  "kind": "gear",
+  "id": "blast"
+ },
+ {
+  "file": "gear-void.png",
+  "kind": "gear",
+  "id": "void"
+ },
+ {
+  "file": "gear-mag.png",
+  "kind": "gear",
+  "id": "mag"
+ },
+ {
+  "file": "gear-armor.png",
+  "kind": "gear",
+  "id": "armor"
+ },
+ {
+  "file": "gear-shield-common.png",
+  "kind": "gear",
+  "id": "shield.common"
+ },
+ {
+  "file": "gear-shield-rare.png",
+  "kind": "gear",
+  "id": "shield.rare"
+ },
+ {
+  "file": "gear-shield-epic.png",
+  "kind": "gear",
+  "id": "shield.epic"
+ },
+ {
+  "file": "gear-shield-legendary.png",
+  "kind": "gear",
+  "id": "shield.legendary"
+ }
+]

@@ -22,10 +22,14 @@ extends RefCounted
 ##   InkLook.skin_weapon(guns, "rivet", "purple")          # gun + magazine: skin material, rarity layers shown
 ##   InkLook.convert(bots, "actor")                        # robots: surface light model + robot ink set
 ##   InkLook.convert(kit, "world", {"family": "kit-mountains", "palette": tex})
-##   InkLook.begin_level("mountains", {"sky": [...], "sun": [0.5, 0.8, 0.35], "fog": {...}})   # per level
-##   InkLook.install_post(camera)                          # grade + bloom on that camera
+##   InkLook.attach_player_view(world_cam, vm_subviewport, vm_cam, "high", clear_colour)   # ONCE, player set-up:
+##       MSAA, neutral Environments, Inkbolt's viewmodel lens, and ONE post stack (bloom + grade) for world + gun
+##   InkLook.begin_level("mountains", {"sky": [...], "sun": [0.5, 0.8, 0.35], "fog": {...}})   # per level: look
+##       uniforms, ink, fog, and the level's grade on the post installed above (no need to pass it)
+##   InkLook.update_viewmodel(dt, light_sample, eye)       # every frame: the gun takes the light where the player stands
 ##   (time uniforms and flash-light decay tick by themselves: InkLook adds a small ticker node to the tree root;
-##    set InkLook.auto_update = false before making materials to call InkLook.update(delta) yourself)
+##    set InkLook.auto_update = false before making materials to call InkLook.update(delta) yourself. The ticker also
+##    keeps the viewmodel overlay linked to the world camera's post and the window camera decoded: see display_buffer)
 ##
 ## MESH DATA the shaders expect (made by tools/dequantize_glb.mjs + scripts/tools/post_import_glb.gd):
 ##   UV2.x > 0 marks an ink-shell vertex, NORMAL * UV2.x is its outline direction; COLOR.r = baked AO (kits: G ground
@@ -92,13 +96,18 @@ static var vm_light := {"lo": Vector3(0.90, 0.82, 0.80), "hi": Vector3(0.95, 1.0
 static var gun_time := 0.0
 ## the resolved look of the current level (look.js Look.cur), {} before begin_level()
 static var cur := {}
-## DISPLAY-REFERRED BUFFER (optional, off by default). true: every look material writes Inkbolt display values into
-## the camera's colour buffer (as Inkbolt's own render target holds them) and InkPost converts to linear light at the
-## very end. Multisample resolve and alpha / additive blending then work on display values exactly as in Inkbolt.
-## Rules when on: (1) EVERY material drawn by that camera must write display values (custom shaders: just do not
-## convert; StandardMaterial3D does not qualify); (2) EVERY such camera needs an InkPost (install_post does it, also on
-## tiers without post: it then only decodes); (3) background colours go through make_environment() / buffer_color().
-## Set it before materials and environments are made, or call refresh() and rebuild the environments.
+## DISPLAY-REFERRED BUFFER (on by default wherever a RenderingDevice exists: Forward+ / Mobile). Every look material
+## writes Inkbolt display values into the camera's colour buffer (as Inkbolt's own render target holds them) and
+## InkPost converts to linear light at the very end. Multisample resolve and alpha / additive blending then work on
+## display values exactly as in Inkbolt (ink line weight at edges, soft effects).
+## Rules: (1) EVERY material drawn by such a camera must write display values (custom shaders: ink_out() of
+## ink_lib.gdshaderinc, or just do not convert; a StandardMaterial3D does NOT qualify and comes out too dark);
+## (2) every such camera needs an InkPost: install_post() does it, also on tiers without post (it then only decodes);
+## the current camera of the window gets a decode-only one by itself (the ticker), a SubViewport camera of your own
+## does not: call install_post(cam, "low") on it or write linear light there; (3) background colours go through
+## make_environment() / buffer_color().
+## Off (Compatibility renderer, headless, or set to false before any material is made): standard Godot, linear light
+## in the buffer; multisampled ink edges are then slightly thinner than Inkbolt's.
 static var display_buffer := false
 ## surface materials take sun shadows from Godot's DirectionalLight3D (the *_lit shader variants). Set BEFORE
 ## materials are made; needs exactly one DirectionalLight3D lighting those meshes.
@@ -115,6 +124,14 @@ static var _base_px: PackedByteArray
 static var _surfaces: Dictionary
 static var _flashes: Array = [{"t": 0.0, "life": 0.0, "i": 0.0}, {"t": 0.0, "life": 0.0, "i": 0.0}, {"t": 0.0, "life": 0.0, "i": 0.0}, {"t": 0.0, "life": 0.0, "i": 0.0}]
 static var _vm := {"k": 1.0, "r": 1.0, "g": 1.0, "b": 1.0, "sun": 1.0}
+static var _vm_views: Array = []        # [{sv: WeakRef, cam: WeakRef, post: WeakRef / null}]: viewmodel overlays
+static var _main_post: WeakRef          # the graded InkPost of the window's world camera (follows camera switches)
+static var _premult_mat: CanvasItemMaterial
+static var _nothing_mat: ShaderMaterial
+
+
+static func _static_init() -> void:
+	display_buffer = RenderingServer.get_rendering_device() != null
 
 
 # ------------------------------------------------------------------------------------------------ small helpers
@@ -330,7 +347,7 @@ static var _ticker: Node
 
 
 static func _ensure_ticker() -> void:
-	if not auto_update or is_instance_valid(_ticker):
+	if is_instance_valid(_ticker):
 		return
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
@@ -731,16 +748,22 @@ static func begin_level(theme_id: String, env: Dictionary = {}, post: Variant = 
 	U["u_g_lo"] = _v3(L["grade"]["lo"])
 	U["u_g_hi"] = _v3(L["grade"]["hi"])
 	refresh()
-	if post != null:
-		for p: Variant in (post if post is Array else [post]):
-			if p != null:
-				p.apply_look(L)
+	var seen: Array = []
+	var mp: InkPost = _main_post.get_ref() if _main_post != null else null
+	for p: Variant in ((post if post is Array else [post]) + [mp]):
+		if p != null and not seen.has(p):
+			seen.append(p)
+			if (p as InkPost).get_meta("ink_graded", true):
+				(p as InkPost).apply_look(L, (p as InkPost).get_meta("ink_tier", "high"))
 	return L
 
 
 ## look.js Look.end()
 static func end_level() -> void:
 	cur = {}
+	var mp: InkPost = _main_post.get_ref() if _main_post != null else null
+	if mp != null:
+		mp.apply_look({})
 	for f: Dictionary in _flashes:
 		f["i"] = 0.0
 	U["u_flash_c"] = [Vector4(), Vector4(), Vector4(), Vector4()]
@@ -810,7 +833,7 @@ static func set_viewmodel_light(lo: Vector3, hi: Vector3, flash_rgb: Vector3, su
 ##   {"sky": 0..1 sky visibility, "local": [r, g, b] lamp light, "sun_los": bool clear sight line toward the sun}
 ## cam_pos: the world camera position (the nearest live flash lights the gun too). Smoothed over 0.15 s.
 static func update_viewmodel(dt: float, sample: Dictionary, cam_pos: Vector3) -> void:
-	if cur.is_empty():
+	if cur.is_empty() or sample.is_empty():   # look.js: no light volume (yet) -> the light stays as it is
 		return
 	var sky: float = sample.get("sky", 1.0)
 	var loc: Array = sample.get("local", [0.0, 0.0, 0.0])
@@ -916,6 +939,7 @@ static func make_environment(clear: Variant = 0x15121C) -> Environment:
 	env.ssil_enabled = false
 	env.sdfgi_enabled = false
 	env.adjustment_enabled = false
+	env.set_meta("ink_env", true)
 	return env
 
 
@@ -925,22 +949,23 @@ static func viewmodel_fov(aspect: float) -> float:
 
 
 ## Inkbolt's viewmodel scene (render.js R.vmScene / R.vmCam / R.vmSun) for a SubViewport overlay:
-## camera 58 deg vertical, near 0.01, far 10; transparent background; an Environment that changes nothing; the
-## SubViewportContainer holding sv (if that is its parent) is switched to premultiplied-alpha blending.
+## camera 58 deg vertical, near 0.01, far 10; transparent background; an Environment that changes nothing.
 ## The scene's only light is R.vmSun at (0.3, 0.9, 0.5) in CAMERA space: the viewmodel shaders take it as a uniform
 ## (their light does not turn with the world), so the viewport needs no Light3D and no ambient light.
 ## tier: "high" 4x MSAA, "medium" 2x, else none (post.js SAMPLES).
+##
+## HOW IT REACHES THE SCREEN (post.js: the viewmodel is drawn into the world's target after a depth clear, then ONE
+## bloom + grade runs on the finished frame). The SubViewport must sit in a SubViewportContainer of the viewport whose
+## camera draws the world. The InkPost of that world camera lays the viewmodel picture over the world before its
+## passes (InkPost.set_viewmodel); the container then draws nothing. InkLook links the two by itself and keeps the
+## link when the world camera changes. Where no InkPost runs (no RenderingDevice, or a tier without post with
+## display_buffer off) the container shows the viewport with premultiplied-alpha blending instead.
 static func setup_viewmodel_view(sv: SubViewport, cam: Camera3D, tier := "high") -> void:
 	sv.transparent_bg = true
-	# the overlay holds premultiplied colour (multisample edges, the bloom halo around a glowing gun)
-	var box := sv.get_parent() as SubViewportContainer
-	if box != null:
-		var cm := CanvasItemMaterial.new()
-		cm.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-		box.material = cm
 	sv.msaa_3d = Viewport.MSAA_4X if tier == "high" else (Viewport.MSAA_2X if tier == "medium" else Viewport.MSAA_DISABLED)
 	sv.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	sv.use_taa = false
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	var size := sv.size
 	cam.fov = viewmodel_fov(float(size.x) / maxf(1.0, float(size.y)))
@@ -949,6 +974,28 @@ static func setup_viewmodel_view(sv: SubViewport, cam: Camera3D, tier := "high")
 	var env := make_environment(0x000000)
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	cam.environment = env
+	# the viewmodel camera never has a post of its own
+	cam.set_meta("ink_no_post", true)
+	if cam.compositor != null:
+		var keep: Array[CompositorEffect] = []
+		for e: CompositorEffect in cam.compositor.compositor_effects:
+			if not (e is InkPost):
+				keep.append(e)
+		cam.compositor.compositor_effects = keep
+	var known := false
+	for v: Dictionary in _vm_views:
+		if (v["sv"] as WeakRef).get_ref() == sv:
+			v["cam"] = weakref(cam)
+			known = true
+	if not known:
+		_vm_views.append({"sv": weakref(sv), "cam": weakref(cam), "post": null})
+	# a scene that is not ported (see _foreign_env): decide now, before the viewmodel's materials are made
+	if sv.is_inside_tree() and sv.get_parent() != null:
+		var wcam := sv.get_parent().get_viewport().get_camera_3d()
+		if wcam != null and wcam != cam and post_of(wcam) == null and _foreign_env(wcam):
+			_leave_display_mode(wcam)
+	_ensure_ticker()
+	_link_views()
 
 
 ## the world view: MSAA of the tier (post.js SAMPLES: high 4, medium 2), no engine AA / TAA, and the clear colour.
@@ -959,6 +1006,7 @@ static func setup_world_view(vp: Viewport, cam: Camera3D = null, tier := "high",
 	vp.use_taa = false
 	if cam != null:
 		cam.environment = make_environment(clear)
+	_ensure_ticker()
 
 
 ## render.js R.vfov(): the horizontal FOV setting -> the camera's vertical FOV (portrait keeps the setting)
@@ -968,31 +1016,210 @@ static func vfov(hfov_deg: float, aspect: float) -> float:
 	return minf(rad_to_deg(v), hfov_deg)
 
 
-## post.js: attach the look's post stack (bloom, exposure, saturation, split tone, contrast, shoulder, vignette,
-## grain, dither) to a camera. Give every camera of the frame its own (world camera, viewmodel camera); the HUD is 2D
-## and is never graded, as in Inkbolt. Returns the InkPost; begin_level(theme, env, post) applies the level's grade.
-## tier: "high" (5 bloom levels) | "medium" (3); "low" / "potato" have no post in Inkbolt: the in-material grade is
-## turned on and null is returned (with display_buffer on, a decode-only InkPost is attached and returned instead).
-## overlay: the camera draws into a transparent viewport shown over the world (the viewmodel): see InkPost.overlay.
-static func install_post(cam: Camera3D, tier := "high", overlay := false) -> InkPost:
-	var graded := on and (tier == "high" or tier == "medium")
-	if not graded:
-		set_u("u_grade_in_material", on)
-		if not display_buffer:
-			return null
-	var post := InkPost.new()
-	post.levels = 5 if tier == "high" else 3
-	post.display_buffer = display_buffer
-	post.overlay = overlay
-	post.identity = not graded   # low tiers with a display-referred buffer: the effect only decodes
+## the InkPost on a camera, or null
+static func post_of(cam: Camera3D) -> InkPost:
+	if cam == null or cam.compositor == null:
+		return null
+	for e: CompositorEffect in cam.compositor.compositor_effects:
+		if e is InkPost:
+			return e
+	return null
+
+
+static func _attach_post(cam: Camera3D, post: InkPost) -> void:
 	var comp := cam.compositor if cam.compositor != null else Compositor.new()
-	var fx: Array[CompositorEffect] = comp.compositor_effects
+	var fx: Array[CompositorEffect] = []
+	for e: CompositorEffect in comp.compositor_effects:
+		if not (e is InkPost):
+			fx.append(e)
 	fx.append(post)
 	comp.compositor_effects = fx
 	cam.compositor = comp
-	if graded and not cur.is_empty():
-		post.apply_look(cur)
+
+
+## post.js: attach the look's post stack (bloom, exposure, saturation, split tone, contrast, shoulder, vignette,
+## grain, dither) to the WORLD camera. The viewmodel SubViewport set up with setup_viewmodel_view() is laid into the
+## same frame before the passes (one bloom and one grade for world + gun, as Inkbolt); the HUD is 2D and is never
+## graded. Returns the InkPost; begin_level(theme, env, post) applies the level's grade (it is applied here already
+## when a level is running). Calling it again on the same camera returns the same InkPost with the new tier.
+## tier: "high" (5 bloom levels) | "medium" (3); "low" / "potato" have no post in Inkbolt: the in-material grade is
+## turned on and null is returned (with display_buffer on, a decode-only InkPost is attached and returned instead).
+## overlay = true (kept for older call sites): cam is a viewmodel camera; it gets no post of its own, the world
+## camera's InkPost is returned (made if needed).
+static func install_post(cam: Camera3D, tier := "high", overlay := false) -> InkPost:
+	_ensure_ticker()
+	if overlay:
+		var sv := cam.get_viewport() as SubViewport
+		var host: Viewport = sv.get_parent().get_viewport() if sv != null and sv.get_parent() != null else null
+		var wcam: Camera3D = host.get_camera_3d() if host != null else null
+		if wcam == null or wcam == cam:
+			return InkPost.new()   # not in the tree yet: the link is made by the ticker; this one is never drawn
+		var wp := install_post(wcam, tier)
+		_link_views()
+		return wp if wp != null else InkPost.new()
+	var graded := on and (tier == "high" or tier == "medium")
+	if not graded:
+		set_u("u_grade_in_material", on)
+		if not display_buffer or RenderingServer.get_rendering_device() == null:
+			return null
+	var post := post_of(cam)
+	if post == null:
+		if cam.is_inside_tree() and _foreign_env(cam):
+			_leave_display_mode(cam)
+		post = InkPost.new()
+		_attach_post(cam, post)
+	post.levels = 5 if tier == "high" else 3
+	post.display_buffer = display_buffer
+	post.set_meta("ink_auto", false)
+	post.set_meta("ink_tier", tier)
+	post.set_meta("ink_graded", graded)
+	# no level look yet (post.js P.applyLook(null)): the picture goes through unchanged; low tiers with a
+	# display-referred buffer: the effect only decodes
+	post.identity = true
+	if graded:
+		set_u("u_grade_in_material", false)
+		if not cur.is_empty():
+			post.apply_look(cur, tier)
+	if cam.is_inside_tree() and cam.get_viewport() == cam.get_tree().root:
+		_main_post = weakref(post)
+	_link_views()
 	return post
+
+
+## ONE CALL for the player's cameras (render.js R.init + post.js): the world camera of the window and the viewmodel
+## overlay. world_cam: the player's Camera3D; sv / vm_cam: the viewmodel SubViewport (child of a full-rect
+## SubViewportContainer, stretch on) and its camera. Sets MSAA, the viewmodel lens and neutral Environment, and
+## installs the post stack with the viewmodel merged into the frame. clear: the world clear colour (display value) for
+## a fresh make_environment() on the world camera; null keeps the world's Environment as it is (it must then be a
+## make_environment() one: Linear tonemapper, no glow / fog / ambient). Returns the InkPost (null on tiers without
+## post when display_buffer is off). Safe to call again (a tier change, a new camera).
+static func attach_player_view(world_cam: Camera3D, sv: SubViewport = null, vm_cam: Camera3D = null, tier := "high", clear: Variant = null) -> InkPost:
+	var vp := world_cam.get_viewport()
+	if vp != null:
+		setup_world_view(vp, world_cam if clear != null else null, tier, clear if clear != null else 0x15121C)
+	else:   # not in the tree yet: call again from _ready for the MSAA setting; the Environment and post can be set now
+		if clear != null:
+			world_cam.environment = make_environment(clear)
+	if sv != null and vm_cam != null:
+		setup_viewmodel_view(sv, vm_cam, tier)
+	var post := install_post(world_cam, tier)
+	_link_views()
+	return post
+
+
+## Called by scripts/weapons/viewmodel.gd when it enters the tree: if the viewmodel sits in a SubViewport overlay
+## that nobody has set up yet (attach_player_view / setup_viewmodel_view), do it now, so the arms and gun always get
+## Inkbolt's lens, light and the shared bloom + grade. The world's Environment is left alone (a world without any
+## gets the neutral one). Does nothing when already set up or when the viewmodel is not in a SubViewport overlay.
+static func adopt_viewmodel(node: Node, tier := "high") -> void:
+	var sv := node.get_viewport() as SubViewport
+	if sv == null or not (sv.get_parent() is SubViewportContainer):
+		return
+	var vm_cam := sv.get_camera_3d()
+	if vm_cam == null:
+		return
+	for v: Dictionary in _vm_views:
+		if (v["sv"] as WeakRef).get_ref() == sv:
+			return
+	var host := sv.get_parent().get_viewport()
+	var wcam: Camera3D = host.get_camera_3d() if host != null else null
+	if wcam == null or wcam == vm_cam:
+		setup_viewmodel_view(sv, vm_cam, tier)
+		return
+	var bare := wcam.environment == null and (wcam.get_world_3d() == null or wcam.get_world_3d().environment == null)
+	if not bare and _foreign_env(wcam) and post_of(wcam) == null:
+		_leave_display_mode(wcam)
+	attach_player_view(wcam, sv, vm_cam, tier, 0x15121C if bare else null)
+
+
+# A camera whose Environment was not made by make_environment() and that nobody gave a post: a scene that does not
+# follow the look's colour rule (StandardMaterial3D world, engine tonemapping / fog / glow).
+static func _foreign_env(cam: Camera3D) -> bool:
+	var env: Environment = cam.environment if cam.environment != null else (cam.get_world_3d().environment if cam.get_world_3d() != null else null)
+	return env != null and not env.has_meta("ink_env")
+
+
+# Such a scene cannot use a display-referred buffer (its own materials would come out too dark): fall back to linear
+# light for the whole run. Look materials follow (refresh); the ink edges are then resolved in linear light.
+static func _leave_display_mode(cam: Camera3D) -> void:
+	if not display_buffer:
+		return
+	display_buffer = false
+	refresh()
+	for p: InkPost in [post_of(cam), _main_post.get_ref() if _main_post != null else null]:
+		if p != null:
+			p.display_buffer = false
+	push_warning("InkLook: camera '%s' draws with an Environment that was not made by InkLook.make_environment(): the scene is treated as not ported (StandardMaterial3D world) and InkLook.display_buffer is switched off for this run. A ported level calls InkLook.attach_player_view(cam, sv, vm_cam, tier, clear_colour) or InkLook.setup_world_view() first." % cam.name)
+
+
+# keeps every viewmodel overlay linked to the InkPost of the camera that draws the world under it, and the window's
+# current camera decoded / graded. Runs when views are set up and once a frame from the ticker (cheap: a few lookups).
+static func _link_views() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var has_rd := RenderingServer.get_rendering_device() != null
+	# the window's current camera: the graded post follows it; with a display-referred buffer it must at least decode
+	var rcam := tree.root.get_camera_3d()
+	if has_rd and rcam != null and not rcam.get_meta("ink_no_post", false):
+		var rp := post_of(rcam)
+		var mp: InkPost = _main_post.get_ref() if _main_post != null else null
+		if rp == null or (rp != mp and rp.get_meta("ink_auto", false)):
+			if mp != null:
+				_attach_post(rcam, mp)
+			elif rp == null and display_buffer:
+				if _foreign_env(rcam):
+					_leave_display_mode(rcam)
+					return _link_views()
+				var ap := InkPost.new()
+				ap.identity = true
+				ap.display_buffer = true
+				ap.set_meta("ink_auto", true)
+				_attach_post(rcam, ap)
+	var keep: Array = []
+	for v: Dictionary in _vm_views:
+		var sv: SubViewport = (v["sv"] as WeakRef).get_ref()
+		var prev: InkPost = (v["post"] as WeakRef).get_ref() if v["post"] != null else null
+		if sv == null or not is_instance_valid(sv):
+			if prev != null:
+				prev.set_viewmodel(null)
+			continue
+		keep.append(v)
+		if not sv.is_inside_tree():
+			continue
+		var box := sv.get_parent() as SubViewportContainer
+		var host: Viewport = sv.get_parent().get_viewport() if sv.get_parent() != null else null
+		var wcam: Camera3D = host.get_camera_3d() if host != null else null
+		var post: InkPost = post_of(wcam) if has_rd and wcam != null else null
+		if post != prev:
+			if prev != null:
+				prev.set_viewmodel(null)
+			if post != null:
+				post.set_viewmodel(sv)
+			v["post"] = weakref(post) if post != null else null
+		elif post != null and post.vm_viewport != sv.get_viewport_rid():
+			post.set_viewmodel(sv)
+		# 16-bit float target: keeps the headroom above 1.0 the bloom needs and skips Godot's own encode
+		var hdr := post != null or display_buffer
+		if sv.use_hdr_2d != hdr:
+			sv.use_hdr_2d = hdr
+		if box != null:
+			if post != null:
+				if _nothing_mat == null:
+					_nothing_mat = ShaderMaterial.new()
+					var sh := Shader.new()
+					sh.code = "shader_type canvas_item;\nrender_mode blend_premul_alpha;\nvoid fragment() { COLOR = vec4(0.0); }\n"
+					_nothing_mat.shader = sh
+				if box.material != _nothing_mat:
+					box.material = _nothing_mat
+			else:
+				# the overlay holds premultiplied colour (multisample edges of a transparent target)
+				if _premult_mat == null:
+					_premult_mat = CanvasItemMaterial.new()
+					_premult_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+				if box.material != _premult_mat:
+					box.material = _premult_mat
+	_vm_views = keep
 
 
 # ------------------------------------------------------------------------------------------------ code-built hulls

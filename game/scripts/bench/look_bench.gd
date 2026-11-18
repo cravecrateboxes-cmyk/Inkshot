@@ -34,7 +34,8 @@ func _arg(name: String, def: String) -> String:
 
 func _ready() -> void:
 	InkLook.auto_update = false   # frames are rebuilt at the dumped time values
-	InkLook.display_buffer = _arg("display", "0") == "1"   # --display 1: display-referred colour buffer
+	if _arg("display", "") != "":
+		InkLook.display_buffer = _arg("display", "1") == "1"   # --display 0: linear-light colour buffer (the default is on)
 	for fam: String in FAMILIES:
 		var p := "res://assets/models/fps-%s.glb" % fam
 		if not ResourceLoader.exists(p):
@@ -184,7 +185,7 @@ func _build(dump: Dictionary, shot: String) -> void:
 	InkLook.U["u_sun_color"] = _v3(dump["sun"]["color"]) * float(dump["sun"]["intensity"])
 	InkLook.U["u_grid_on"] = 0.0 if opt["plain"] else float(U["uGridOn"])
 	InkLook.fog = {"on": true, "color": _v3(dump["fog"]["color"]), "near": dump["fog"]["near"], "far": dump["fog"]["far"]}
-	InkLook.gun_time = dump["gsTime"]
+	InkLook.gun_time = float(dump.get("gsAtDraw", dump["gsTime"])) + float(_arg("gsdt", "0"))
 	InkLook.vm_light = {"lo": _v3(dump["vmLight"]["lo"]), "hi": _v3(dump["vmLight"]["hi"]), "flash": _v3(dump["vmLight"]["flash"]),
 		"sun": _v3(dump["vmSun"]["color"]) * float(dump["vmSun"]["intensity"])}
 	InkLook.cloak = dump["cloak"]
