@@ -8,7 +8,9 @@ let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node-tools/node_modules/playwright')); }
 
 const INKBOLT = path.resolve(process.env.INKBOLT || '/home/user/inkbolt_');
-const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// IB_GPU=1 (the AWS GPU box, tools/aws/farm.py exec --gpu): hardware GL through EGL instead of software GL
+const ARGS = process.env.IB_GPU ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu']
+  : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
 
