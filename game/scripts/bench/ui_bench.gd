@@ -20,7 +20,10 @@ func _ready() -> void:
 			only = Array(a.substr(7).split(","))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	await get_tree().process_frame
-	if _want("thumbs"):
+	for a2: String in OS.get_cmdline_user_args():
+		if a2.begins_with("--dom="):
+			await _dom(a2.substr(6).split(","))
+	if only.has("thumbs"):
 		await _thumbs()
 	print("UI_BENCH done checks=", _checks)
 	get_tree().quit()
@@ -66,3 +69,23 @@ func _thumbs() -> void:
 	fa.store_string(JSON.stringify(index, " "))
 	fa.close()
 	print("thumbs ", index.size(), " of ", keys.size(), " in ", Time.get_ticks_msec() - t0, " ms")
+
+
+## paint captured layouts as they are over the flat backdrop the Inkbolt DOM captures use (#5A7896)
+func _dom(names: PackedStringArray) -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("5A7896")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var sc := InkScreen.new()
+	add_child(sc)
+	for n: String in names:
+		var t0 := Time.get_ticks_msec()
+		sc.show_layout(n)
+		await sc.settle()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out_dir + "/" + n + ".png")
+		print("dom ", n, " els=", sc.dom.els.size(), " ", Time.get_ticks_msec() - t0, " ms")
+		_checks += 1
+	sc.queue_free()
+	bg.queue_free()
