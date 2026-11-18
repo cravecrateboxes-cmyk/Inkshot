@@ -2,6 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b1odj3ginu02c"
+path="res://.godot/imported/fps-kit-castle_PAL_kit-castle.png-a6076ca444363f711ecfcfe6a3ea4857.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "4eeacd3fa6ca74397c4c03cf216a4c9c"
+}
+
+[deps]
+
+source_file="res://assets/models/kits/fps-kit-castle_PAL_kit-castle.png"
+dest_files=["res://.godot/imported/fps-kit-castle_PAL_kit-castle.png-a6076ca444363f711ecfcfe6a3ea4857.ctex"]
 
 [params]
 

@@ -2,6 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bdjhnixrjupiy"
+path="res://.godot/imported/fps-kit-railyard_PAL_kit-railyard.png-fd0dbcf48d7c1519dee5a7a33d1870c8.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "e624615a481b577781b37ea170b4ff9b"
+}
+
+[deps]
+
+source_file="res://assets/models/kits/fps-kit-railyard_PAL_kit-railyard.png"
+dest_files=["res://.godot/imported/fps-kit-railyard_PAL_kit-railyard.png-fd0dbcf48d7c1519dee5a7a33d1870c8.ctex"]
 
 [params]
 

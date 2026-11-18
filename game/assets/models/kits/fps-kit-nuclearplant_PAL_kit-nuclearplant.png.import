@@ -2,6 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bhuiogpub8nqt"
+path="res://.godot/imported/fps-kit-nuclearplant_PAL_kit-nuclearplant.png-a359c73ccb50e887b4cec14ff4abf916.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "f1cccd0f0387229fef7c0980bb174f80"
+}
+
+[deps]
+
+source_file="res://assets/models/kits/fps-kit-nuclearplant_PAL_kit-nuclearplant.png"
+dest_files=["res://.godot/imported/fps-kit-nuclearplant_PAL_kit-nuclearplant.png-a359c73ccb50e887b4cec14ff4abf916.ctex"]
 
 [params]
 

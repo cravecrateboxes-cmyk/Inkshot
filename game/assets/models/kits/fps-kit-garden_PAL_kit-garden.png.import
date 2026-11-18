@@ -2,6 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://isa6r64vfmgr"
+path="res://.godot/imported/fps-kit-garden_PAL_kit-garden.png-923f7db5a965758544fd49a9b61dc43b.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "dc158e69ad2e52b4f44f796f40ccf253"
+}
+
+[deps]
+
+source_file="res://assets/models/kits/fps-kit-garden_PAL_kit-garden.png"
+dest_files=["res://.godot/imported/fps-kit-garden_PAL_kit-garden.png-923f7db5a965758544fd49a9b61dc43b.ctex"]
 
 [params]
 
