@@ -19,7 +19,7 @@ const VIEWS := [
 	["factory", -4.0, -1.6, -50.0, 0.1, 0.06, "the factory yard from the gate"],
 	["relay", 87.0, -1.6, 21.0, -1.0, -0.02, "the relay camp on the east ridge"],
 	["evac", -87.9, -1.7, 123.1, -2.11, -0.12, "the evac field"],
-	["wheat_40m", 34.0, -1.55, 92.0, 3.14, -0.07, "the wheat field by the drop from 40 m"],
+	["wheat_40m", 8.0, -1.55, 160.0, -0.87, -0.1, "the wheat field by the drop from 40 m"],
 	["corn", -6.0, -1.55, 18.0, 0.15, -0.1, "standing in the maize north of the village"],
 	["cabbage", -68.0, -1.55, 84.0, 0.9, -0.3, "the cabbage field west of the village"],
 	["border", -150.0, -1.6, 70.0, 1.9, 0.04, "the west woods: wooded hills, the far mountains, no wall"],
@@ -317,9 +317,13 @@ func _overhead(out: String) -> void:
 	InkLook.refresh()
 	# the sky dome is a sphere round the origin: an orthographic camera 400 m up sees it from outside (the sun's
 	# glow showed as a white blob in the middle of the map)
+	# (the dust motes, a box round the camera, likewise: seen from 400 m they bloom into a white blob)
 	var sky := fw.look.zl.sky if fw.look != null and fw.look.zl != null else null
+	var dust := fw.look.zl.dust if fw.look != null and fw.look.zl != null else null
 	if sky != null:
 		sky.visible = false
+	if dust != null:
+		dust.visible = false
 	for i in frames:
 		fw.update(1.0 / 60.0, c2, Vector3(0, 0, 0))
 		await get_tree().process_frame
@@ -330,6 +334,8 @@ func _overhead(out: String) -> void:
 	InkLook.refresh()
 	if sky != null:
 		sky.visible = true
+	if dust != null:
+		dust.visible = true
 	cam.make_current()
 
 

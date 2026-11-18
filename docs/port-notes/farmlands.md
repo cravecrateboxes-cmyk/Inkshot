@@ -123,13 +123,30 @@ views: <scratch>/farmlands/sbs/final-*.jpg. Reference pairs: drop / fields / win
 Inkbolt's Wind Farm Ridge (windfarm-*: the one open-terrain map, added to reference/shots/maps), village / stream /
 evac / west border against Pine Ridge (mountains-*), factory against Toy Town (greybox-z0-long).
 
+## Review fixes (second pass)
+- Crops rebuilt the way Inkbolt builds its grass (windfarm Sward, dress GrassTuft: thin closed three-sided spikes, no
+  shell): WheatClump (8 stalks with grain ears, two leaves), CornPlant (stalk, six arching leaf ribbons, tassel, cob),
+  CabbageHead (inked heart, six spreading leaves). Instanced per 40 m block over furrowed soil, bending in the wind
+  (shaders/farmlands/farm_crop.gdshader, FARM_SWAY) and dither-faded out (FARM_FADE) where a light row ridge per
+  8 m takes over (wheat 48 - 64 m, maize and cabbage 70 - 90 m).
+- Grass, flowers, reeds and clutter dither-fade by distance (farm_kit_fade.gdshader) instead of popping. Bracken (the
+  flat brown fronds) removed from the meadow.
+- No wheel-mark decals within 45 m of the drop; the signpost moved out of the vista.
+- Overhead glare: the look's dust motes (a box round the camera) bloomed in the orthographic overhead; the bench hides
+  dust and sky for that shot.
+- Buildings carrying other towns' names (Store, Trading Post, Mill, the railyard and frontier water towers, the wind
+  farm sign board) replaced by unnamed kit buildings (Smithy, Bunkhouse, House, Stable, Lookout, Tanks).
+- Stream: lighter water; the water shader reads the depth under each pixel and draws a light band and an ink line
+  where it meets the bank.
+Numbers after the fixes: drop 602 draw calls / 2.78 M primitives, wheat from 40 m 401 / 2.04 M, stream 494 / 1.86 M.
+
 ## Known weaknesses (worst first)
-1. Wheat: code-built ridges (no shell on the ridges); reads as stylised wheat from afar, as faceted golden ridges up close.
-   Not real stalks. Corn and cabbage rows are simpler still.
+1. Crop plants are low-poly spikes and ribbons in the kit style; close up the wheat reads as a field of ears, the maize
+   leaves are flat ribbons. Cost: worst view about 2.8 M primitives (crops and grass are the larger share).
 2. The factory's main hall, office block and stack are the power-station kit's backdrop pieces (made to be seen from
    afar): less detail at arm's length than the near kit pieces; their collision is one hand-made box each.
-3. Grass, flowers and clutter pop in at 70 - 85 m (visibility ranges, no fade: fade needs alpha in the look shader).
-4. Frontier-kit shop signs carry their own names ("Hollis General Store", "Cinder Ridge Trading Post"), not Halden's.
+3. Grass and crops fade by an ordered dither (a 4 x 4 pattern is visible in the fade band if one looks for it).
+4. A few generic signs remain ("Claims & Radio" on the office, the stronghold signpost, the yard speed sign).
 5. No light volume (no lamps lit, sky visibility 1 everywhere): the inside of open sheds / hangars is lit like outdoors.
 6. Turbine rotors turn but do not cast into the sun shadow map (flagged noShadow: the map is only redrawn on 8 m moves).
 7. ZoneBoxWorld's terrain ray marches in 0.35 m steps: a ray grazing a sharp stream-bank lip can miss it (1 of 400 in

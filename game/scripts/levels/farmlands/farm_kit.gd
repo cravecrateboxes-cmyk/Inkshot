@@ -146,7 +146,7 @@ func put(short: String, x: float, z: float, yaw := 0.0, opts := {}) -> Transform
 			var key := "%s|%d|%d" % [short, bx, bz]
 			if not _multi.has(key):
 				_multi[key] = {"name": short, "fam": fam, "xf": [], "no_shadow": bool(opts.get("no_shadow", false)), "range": float(opts.get("range", 0.0)), "centre": ctr,
-					"fade": opts.get("fade", Vector2.ZERO), "crop": bool(opts.get("crop", false)), "range_begin": float(opts.get("range_begin", 0.0))}
+					"fade": opts.get("fade", Vector2.ZERO), "crop": bool(opts.get("crop", false)), "range_begin": float(opts.get("range_begin", 0.0)), "block": blk}
 			(_multi[key]["xf"] as Array).append(Transform3D(T.basis, T.origin - ctr))
 	elif opts.has("lod"):
 		# two versions: this piece up to the range, a lighter one beyond (lod: [far piece, range m])
@@ -283,7 +283,7 @@ func build(parent: Node3D) -> Dictionary:
 			# thins out by dither from fade.x to fade.y (per pixel distance); the block itself stops being drawn once
 			# its nearest corner is beyond fade.y
 			mmi.material_override = FarmPieces.crop_material(fade) if M.get("crop", false) else fade_material(M["fam"], fade)
-			mmi.visibility_range_end = fade.y + BLOCK * 0.5
+			mmi.visibility_range_end = fade.y + float(M.get("block", BLOCK)) * 0.71   # the block's half diagonal
 		if float(M.get("range_begin", 0.0)) > 0.0:
 			mmi.visibility_range_begin = float(M["range_begin"])
 			mmi.visibility_range_begin_margin = 6.0

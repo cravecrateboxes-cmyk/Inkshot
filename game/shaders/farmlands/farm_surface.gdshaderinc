@@ -468,9 +468,10 @@ void fragment() {
 	// FARM: how deep the water is in front of what lies under it: a light band, then an ink line at the bank
 	float farm_dz = texture(u_depth, SCREEN_UV).r;
 	vec4 farm_vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, farm_dz, 1.0);
-	float farm_thick = (-farm_vp.z / farm_vp.w) - (-VERTEX.z);
-	float farm_rim = 1.0 - smoothstep(0.03, 0.12, farm_thick);
-	float farm_band = 1.0 - smoothstep(0.1, 0.6, farm_thick);
+	vec3 farm_bed = (INV_VIEW_MATRIX * vec4(farm_vp.xyz / farm_vp.w, 1.0)).xyz;
+	float farm_vd = v_wp.y - farm_bed.y;   // water depth straight down to what lies under this pixel
+	float farm_rim = 1.0 - smoothstep(0.03, 0.09, farm_vd);
+	float farm_band = 1.0 - smoothstep(0.08, 0.38, farm_vd);
 	col = mix(col, vec3(0.80, 0.90, 0.88), farm_band * 0.5);
 	col = mix(col, u_ink, farm_rim);
 	ALPHA = 1.0;
