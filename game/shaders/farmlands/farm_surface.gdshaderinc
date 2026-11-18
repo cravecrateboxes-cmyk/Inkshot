@@ -8,6 +8,9 @@
 //   FARM_WATER    the stream's surface: class 14 (water) on the vertex colour, a slow drift of the detail normal,
 //                 a light band and an ink line where the water meets the bank (water depth from the depth buffer)
 //   FARM_SWAY     crops: the plant bends in the wind (offset growing with the square of the height)
+//   FARM_CARD     crop blades drawn as single cards seen from both sides: UV2.y runs -1 .. 1 across each blade
+//                 (0 on its spine) and the blade's edges are inked from it (an ink line without a shell), the
+//                 line thinning out between 8 and 30 m
 //   FARM_FADE     small things (grass, crops, clutter): an ordered-dither fade between u_fade.x and u_fade.y metres
 //                 so they thin out instead of popping where their draw range ends
 // Map surfaces of the tactical look WITH Inkbolt's own sun shadow map (shadows.js + three.js r128 PCFSoftShadowMap).
@@ -113,6 +116,9 @@ varying vec3 v_wp;
 #ifdef FARM_SWAY
 uniform float u_sway = 0.05;   // FARM
 #endif
+#ifdef FARM_CARD
+varying float v_edge;   // FARM
+#endif
 #ifdef FARM_FADE
 uniform vec2 u_fade = vec2(1.0e6, 2.0e6);   // FARM
 #endif
@@ -138,6 +144,9 @@ void vertex() {
 #endif
 #ifdef FARM_GROUND
 	v_cw = CUSTOM0;      // FARM
+#endif
+#ifdef FARM_CARD
+	v_edge = UV2.y;      // FARM
 #endif
 	vec4 mv = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	v_hull = 0.0;
@@ -464,6 +473,10 @@ void fragment() {
 	if (farm_f > (FARM_BAYER[farm_p.y * 4 + farm_p.x] + 0.5) / 16.0) discard;
 #endif
 	vec3 col = ib_fragment(UV, COLOR, NORMAL, VERTEX, v_wp, v_hull, FRAGCOORD.xy, VIEW_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, zone_sh, IB_INST, a);
+#ifdef FARM_CARD
+	// FARM: the blade's own edges in ink (the cards have no shell)
+	col = mix(col, u_ink, smoothstep(0.72, 0.97, abs(v_edge)) * (1.0 - smoothstep(6.0, 22.0, length(v_wp - CAMERA_POSITION_WORLD))) * 0.8);
+#endif
 #ifdef FARM_WATER
 	// FARM: how deep the water is in front of what lies under it: a light band, then an ink line at the bank
 	float farm_dz = texture(u_depth, SCREEN_UV).r;

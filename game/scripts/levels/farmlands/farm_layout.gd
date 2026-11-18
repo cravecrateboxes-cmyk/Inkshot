@@ -9,9 +9,9 @@ extends RefCounted
 const R90 := PI / 2.0
 ## crops: the near plant (instanced, dither-faded over fade metres), row and plant spacing, the far row ridge
 const CROPS := {
-	"wheat": {"near": "farm:WheatClump", "row": 0.62, "step": 0.3, "fade": Vector2(48.0, 64.0), "far": "farm:WheatRow_far"},
-	"corn": {"near": "farm:CornPlant", "row": 0.95, "step": 0.42, "fade": Vector2(70.0, 90.0), "far": "farm:CornRow_far"},
-	"cabbage": {"near": "farm:CabbageHead", "row": 0.85, "step": 0.62, "fade": Vector2(70.0, 90.0), "far": ""},
+	"wheat": {"near": "farm:WheatClump", "row": 0.62, "step": 0.4, "fade": Vector2(48.0, 64.0), "far": "farm:WheatRow_far", "cards": true},
+	"corn": {"near": "farm:CornPlant", "row": 0.95, "step": 0.5, "fade": Vector2(70.0, 90.0), "far": "farm:CornRow_far", "cards": true},
+	"cabbage": {"near": "farm:CabbageHead", "row": 0.85, "step": 0.62, "fade": Vector2(70.0, 90.0), "far": "", "cards": false},
 }
 ## the light stand-in of a wood tree beyond 190 m (the kit's own backdrop trees)
 const FAR_TREE := {"frontier:Grove_A": "frontier:Backdrop_Fir", "frontier:Grove_B": "frontier:Backdrop_Fir", "frontier:Pine_A": "frontier:Backdrop_PineLow",
@@ -119,7 +119,6 @@ func place_all() -> void:
 	_anchors()
 	_village()
 	_mill()
-	_fields()
 	_stream()
 	_windmills()
 	_relay()
@@ -130,6 +129,7 @@ func place_all() -> void:
 	_orchard()
 	_tors()
 	_paddocks()
+	_fields()
 	_fill_cover()
 	_power_line()
 	_woods()
@@ -244,9 +244,9 @@ func _fields() -> void:
 					var u := -hx + 1.2
 					while u < hx - 1.2:
 						var p: Vector2 = to_w.call(u + rng.randf_range(-0.06, 0.06) * step, v + rng.randf_range(-0.05, 0.05))
-						if T.field_at(p.x, p.y) == fi and T.road_dist(p.x, p.y) > 4.0:
+						if T.field_at(p.x, p.y) == fi and T.road_dist(p.x, p.y) > 4.0 and _free_of_boxes(p.x, p.y, 0.6):
 							put(C["near"], p.x, p.y, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.02, "shade": 0.0,
-								"no_shadow": true, "s": rng.randf_range(0.88, 1.12), "block": 40.0, "fade": near, "crop": true})
+								"no_shadow": true, "s": rng.randf_range(0.88, 1.12), "block": 40.0, "fade": near, "crop": "cards" if C["cards"] else "solid"})
 						u += step
 					if String(C["far"]) != "":
 						var uf := -hx + 1.2 + 4.0
@@ -285,6 +285,16 @@ func _fields() -> void:
 						if T.road_dist(p4.x, p4.y) > 5.0 and T.stream_dist(p4.x, p4.y) > 4.0:
 							put(["garden:Tree_Oak", "garden:Tree_Lime", "nuclearplant:Tree_A", "nuclearplant:Tree_A"][rng.randi() % 4], p4.x, p4.y + 0.0, rng.randf() * TAU, {"kind": "cover"})
 					t += (16.0 + rng.randf() * 14.0) / L
+
+
+func _free_of_boxes(x: float, z: float, r: float) -> bool:
+	var out := PackedInt32Array()
+	fw.box_world.query(x - r, z - r, x + r, z + r, out)
+	for id in out:
+		var W := fw.box_world
+		if W.no_ray[id] == 0 and x > W.bx0[id] - r and x < W.bx1[id] + r and z > W.bz0[id] - r and z < W.bz1[id] + r:
+			return false
+	return true
 
 
 # the stream: the bridges, rushes and stones along the banks
@@ -540,7 +550,7 @@ func _drop() -> void:
 	put("frontier:Signpost", D.x + 7.0, D.y + 5.0, 0.4)
 	run(["windfarm:StoneWall_A", "windfarm:StoneWall_B", "windfarm:StoneWall_A"], Vector2(D.x + 8, D.y + 6), Vector2(D.x + 20, D.y - 4), 1.0)
 	put("windfarm:StoneWall_End", D.x + 21.0, D.y - 5.0, along(Vector2(D.x + 8, D.y + 6), Vector2(D.x + 20, D.y - 4)))
-	for b: Array in [[D.x - 9.0, D.y - 4.0], [D.x - 14.0, D.y + 6.0], [D.x + 12.0, D.y - 14.0], [D.x - 4.0, D.y - 22.0], [D.x + 26.0, D.y - 20.0]]:
+	for b: Array in [[D.x - 9.0, D.y - 4.0], [D.x - 14.0, D.y + 6.0], [D.x + 12.0, D.y - 14.0], [D.x - 4.0, D.y - 22.0], [D.x + 16.0, D.y - 4.0]]:
 		put(["windfarm:Tor_B", "frontier:Boulder_A", "windfarm:Boulders", "frontier:Boulder_B"][rng.randi() % 4], b[0], b[1], rng.randf() * TAU, {"kind": "cover", "dy": -0.15})
 	put("windfarm:Thorn_A", D.x - 18.0, D.y - 12.0, 1.0)
 
@@ -586,7 +596,7 @@ func _orchard() -> void:
 
 # hedgerows across the meadows (old field boundaries: cover in the open, and the land reads as farmed)
 func _paddocks() -> void:
-	var lines := [[Vector2(70, 120), Vector2(160, 128)], [Vector2(90, 190), Vector2(95, 125)], [Vector2(150, 20), Vector2(160, 80)],
+	var lines := [[Vector2(70, 120), Vector2(160, 128)], [Vector2(88, 200), Vector2(92, 168)], [Vector2(150, 20), Vector2(160, 80)],
 		[Vector2(-160, 130), Vector2(-100, 120)], [Vector2(-104, 180), Vector2(-96, 125)], [Vector2(-170, 60), Vector2(-120, 82)],
 		[Vector2(30, -50), Vector2(30, -20)], [Vector2(120, -60), Vector2(165, -50)], [Vector2(-60, -60), Vector2(-90, -100)],
 		[Vector2(40, 190), Vector2(130, 200)], [Vector2(-60, 160), Vector2(-20, 200)], [Vector2(-170, -20), Vector2(-150, -60)]]

@@ -861,6 +861,14 @@ func spawn_garrison(type: String, x: float, z: float, yaw: float, area := -2, op
 	return r
 
 
+## level start: build n trooper rigs ahead (instantiating one costs a few ms; three.js clones them on first use too)
+func prewarm(n_rigs: int) -> void:
+	if not ready_ok:
+		init_ai()
+	if rig != null:
+		rig.prewarm(n_rigs)
+
+
 func alive(zone := -99) -> int:
 	var n := 0
 	for r in robots:

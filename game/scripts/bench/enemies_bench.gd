@@ -95,7 +95,8 @@ func _ready() -> void:
 	ai.W.stub = true   # as enemies_ref.js: ray -> null, los -> true, floorAt -> 0, query -> []
 	ai.troops.force_round_rolls = false
 	await get_tree().process_frame
-	await _run_all()
+	if _arg("turnaround-only", "") == "":
+		await _run_all()
 	if out_dir != "" and not headless and _arg("turnaround", "") != "":
 		await _turnarounds()
 	var summary := "enemies_bench: %d runs, %d checks, %d failed" % [report.size(), checks, fails]
@@ -175,8 +176,11 @@ func _turnarounds() -> void:
 		for vw: Array in [["close-front", 0.0], ["close-34", 0.7], ["close-back", 2.5]]:
 			var spec := {"name": t + "-" + vw[0], "type": t, "seed": 5, "level": 1, "pose": true, "dist": 2.8, "turn": vw[1], "frames": 4}
 			var r := _begin(spec)
+			# tools/ref/enemies.js shoots portraits before the run starts: the game loop only syncs (no AI.update),
+			# so a flyer stays at the height the script gave it
 			for i in 4:
-				_step(spec, r)
+				_k += 1
+				ai.sync(_tr_dt())
 			await _shoot(spec, {"cam": _cam_for(spec, r), "file": t + "-" + vw[0] + ".png"})
 
 

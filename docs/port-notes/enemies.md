@@ -86,9 +86,12 @@ Pictures: see the end of this file.
   height over the terrain, wake by sight / hearing / damage, a crawler paths round a house over the bumps and bites,
   20 awake robots of all 11 types.
 
-## Spawn API for the integrator
+## Spawn API for the integrator (Farmlands: tested on the real map, see below)
     var ai := EnemyAI.new(); add_child(ai)                    # builds all pools (11 types x 40)
-    ai.set_world(EnemyWorld.open(box_world, areas)); ai.set_level(L)
+    var W := EnemyWorld.open(fw.box_world, fw.fight_areas, {pad = 8.0}); ai.set_world(W); ai.set_level(L)
+    ai.prewarm(18)                                            # trooper rigs + kit materials ahead (~80 ms at load)
+    for g in fw.garrisons: ai.spawn_garrison(g.type, g.x, g.z, g.yaw, g.area)
+    # ... and W.close() when the level goes away
     var r := ai.spawn_garrison(type, x, z, yaw, area := -2, opts := {})
         # stands it idle on the floor at (x, z) (opts.y: a deck / roof top to stand on), facing yaw, in fight area
         # `area` (-2: the one containing the spot). opts: state ("idle" | "alert"), leash (m, default 5: idle wander
@@ -110,6 +113,18 @@ Wiring:
 - Materials: robots, troopers, launchers and enemy rockets use InkLook actor materials moved onto ZoneLook's shadow
   receiving variant (`EnemyEnv.shadowed`, `EnemyEnv.actor_shadows`); u_sh_on = 0 on maps without a shadow map.
 - Level look: robot materials are registered with InkLook, so `InkLook.begin_level` / ZoneLook uniforms reach them.
+
+## Farmlands check (real map, headless)
+    tools/gd.sh run res://scenes/test/enemies_farmlands.tscn          # game/scripts/test/enemies_farmlands.gd
+Builds FarmlandsWorld (no physics), EnemyWorld.open(box_world, 7 fight areas, pad 8 m), prewarms, mans all 39 posts
+with spawn_garrison, then the player stands at the drop and walks into each area in turn (8 s + 7 x 20 s). Result:
+123 checks, 0 failed: every post manned in its own area and clear of boxes; garrisons idle while the player is away;
+in every area they wake and close in (e.g. village 7 of 7 awake, 6 closer by 2 m+); nobody under the ground by more than
+0.2 m (feet trail the floor by a few cm uphill: ai.js gy easing), ground robots on the floor unless falling, flyers
+under anything overhead; robots inside a solid box in under 0.1 % of robot-frames (two crawlers, at walls 977 / piece 37
+and 160 / piece 8 whose tops sit less than 0.3 m above the slope on one side: ai.js steps over such boxes). Nav grids for
+the 7 areas: 1.4 to 1.5 s at open(); flow-field BFS 10 to 50 ms on the worker. AI update + sync with 39 robots posted
+(17 troopers): 8.0 ms per frame average, 24 ms worst here (headless, draw off, shared 4-core box).
 
 ## Performance (this machine, headless, draw off; Apple A18 Pro will be faster)
 - 20 awake robots, all 11 types, open world: update 1.7 ms + sync 4.9 ms per frame; 20 crawlers 1.3 + 1.1 ms;

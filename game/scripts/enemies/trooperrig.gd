@@ -490,6 +490,25 @@ func _place_launcher(R: Rig, r: EnemyRobot, dt: float) -> void:
 	r.muzzleW = mz; r.muzzleW_has = true
 
 
+## make n rigs ahead (level start), so the first troopers of a fight do not instantiate their rig mid-frame
+func prewarm(n: int) -> void:
+	if not ready:
+		return
+	while pool.size() + live.size() + dying.size() < n:
+		var R := _make_rig()
+		R.root.visible = false
+		pool.append(R)
+	# and every kit colourway's texture + material (the palette recolour is the slow part of a first dress)
+	for t: String in ["soldier", "grenadier", "rocketeer"]:
+		for v in VARIANTS.size():
+			var tex := _kit_tex(t, v)
+			_soldier_mat(t + str(v), tex, false)
+			if t != "soldier":
+				_soldier_mat(t + str(v), tex, true)
+	for v in MECH_VARIANTS.size():
+		_soldier_mat("m" + str(v), _mtex[v], false)
+
+
 func _take(r: EnemyRobot) -> Rig:
 	var R: Rig = pool.pop_back() if not pool.is_empty() else _make_rig()
 	R.r = r; R.t = 0.0; R.sink = 0.0; R.os = null; R.root.visible = true

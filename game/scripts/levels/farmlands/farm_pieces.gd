@@ -12,7 +12,7 @@ extends RefCounted
 const BAKED := 0.02
 ## palette cells: [display colour, surface class] (classes: data/surfaces.json)
 const CELLS := [
-	["#3F6B2E", 7], ["#557F36", 7], ["#6E9442", 7], ["#DDB956", 5], ["#F0DA86", 5], ["#C4A24E", 5], ["#5E8E35", 7], ["#86A947", 7],
+	["#3F6B2E", 7], ["#557F36", 7], ["#6E9442", 7], ["#DDB956", 7], ["#F0DA86", 7], ["#C4A24E", 7], ["#5E8E35", 7], ["#86A947", 7],
 	["#CDB86A", 7], ["#86AE5E", 7], ["#B3CF86", 7], ["#4F7A3E", 7], ["#9A4F3A", 9], ["#7A3F2F", 9], ["#B8B2A2", 8], ["#8A8474", 8],
 	["#A7A398", 1], ["#7E7A70", 1], ["#4A4E55", 2], ["#8C939A", 2], ["#8E5634", 3], ["#8A6440", 4], ["#5E4330", 4], ["#E8E6DF", 0],
 	["#B8443A", 0], ["#D9C27A", 7], ["#7D9A4A", 7], ["#A08A55", 7], ["#6E5038", 6], ["#5B412D", 6], ["#E39A2C", 0], ["#2A2A30", 2],
@@ -71,13 +71,14 @@ static func material() -> ShaderMaterial:
 
 static var _crop_mats := {}
 
-## crops: the farm palette under the kit surface model, bending in the wind, dither-fading between fade.x and fade.y m
-static func crop_material(fade: Vector2) -> ShaderMaterial:
-	var key := str(fade)
+## crops: the farm palette under the kit surface model, bending in the wind, dither-fading between fade.x and fade.y m;
+## cards: blades drawn from both sides with inked edges (farm_crop_card.gdshader)
+static func crop_material(fade: Vector2, cards := false) -> ShaderMaterial:
+	var key := str(fade) + str(cards)
 	if _crop_mats.has(key) and is_instance_valid(_crop_mats[key]):
 		return _crop_mats[key]
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/farmlands/farm_crop.gdshader")
+	m.shader = load("res://shaders/farmlands/farm_crop_card.gdshader" if cards else "res://shaders/farmlands/farm_crop.gdshader")
 	m.set_shader_parameter("u_map", palette())
 	m.set_shader_parameter("u_has_map", true)
 	m.set_shader_parameter("u_vertex_colors", true)
@@ -324,47 +325,71 @@ static func _ribbon(B: Mesher, pts: Array, side: Vector3, w: Array, cell: int) -
 	B.part_end(false, false)
 
 
-# ripe wheat: a clump of stalks (golden stems, a leaf or two low down) each carrying an ear of grain
+## a blade card: a tapered ribbon from foot through bend to tip, w wide at the foot (3 triangles)
+static func _blade(B: Mesher, foot: Vector3, bend: Vector3, tip: Vector3, side: Vector3, w: float, cell: int) -> void:
+	var s := side.normalized() * w * 0.5
+	var s2 := s * 0.7
+	B.card(foot - s, foot + s, bend + s2, cell, -1.0, 1.0, 1.0)
+	B.card(foot - s, bend + s2, bend - s2, cell, -1.0, 1.0, -1.0)
+	B.card(bend - s2, bend + s2, tip, cell, -1.0, 1.0, 0.0)
+
+
+## an ear of grain: two crossed slim spindle cards along ax from c (4 triangles)
+static func _ear(B: Mesher, c: Vector3, ax: Vector3, L: float, w: float, side: Vector3, cell: int) -> void:
+	ax = ax.normalized()
+	var s1 := side.normalized() * w * 0.5
+	var s2 := ax.cross(s1).normalized() * w * 0.5
+	var top := c + ax * L
+	var mid := c + ax * L * 0.45
+	for s in [s1, s2]:
+		B.card(c, mid + s, top, cell, 0.0, 1.0, 0.0)
+		B.card(c, top, mid - s, cell, 0.0, 0.0, -1.0)
+
+
+# ripe wheat: a few flat stalks, slightly bent, each topped by a slim drooping ear (7 triangles a plant)
 static func _wheat_clump(B: Mesher, rng: RandomNumberGenerator) -> void:
-	for k in 8:
-		var a := Vector3(rng.randf_range(-0.14, 0.14), -0.02, rng.randf_range(-0.14, 0.14))
-		var h := rng.randf_range(0.82, 1.0)
-		var lean := Vector3(rng.randf_range(-0.09, 0.09), 0.0, rng.randf_range(-0.09, 0.09))
-		var top := a + Vector3(0, h, 0) + lean
-		_spike(B, a, top, 0.012, [5, 3, 5][k % 3], rng.randf() * TAU)
-		var ax := (top - a).normalized() + Vector3(lean.x, 0, lean.z) * 1.5
-		_grain(B, top + ax.normalized() * 0.07, ax, 0.2, 0.036, [3, 4, 3, 25][k % 4], 3, rng.randf() * TAU)
-	for k in 2:
-		var a2 := Vector3(rng.randf_range(-0.1, 0.1), 0.02, rng.randf_range(-0.1, 0.1))
-		var d := Vector2.from_angle(rng.randf() * TAU)
-		_leaf(B, a2, a2 + Vector3(0, 0.05, 0), a2 + Vector3(d.x * 0.12, 0.3, d.y * 0.12), a2 + Vector3(d.x * 0.26, 0.22, d.y * 0.26), 39)
-
-
-# maize: a tall stalk, leaves arching out and drooping, a tassel at the top, a cob on the side
-static func _corn_plant(B: Mesher, rng: RandomNumberGenerator) -> void:
-	var h := rng.randf_range(2.0, 2.4)
-	var top := Vector3(rng.randf_range(-0.05, 0.05), h, rng.randf_range(-0.05, 0.05))
-	_spike(B, Vector3(0, -0.02, 0), top, 0.04, 6, rng.randf())
+	B.part_begin(Vector3.ZERO, 0)
 	for k in 6:
-		var y := 0.35 + k * (h - 0.7) / 6.0
+		var a := Vector3(rng.randf_range(-0.13, 0.13), -0.02, rng.randf_range(-0.13, 0.13))
+		var h := rng.randf_range(0.8, 1.1)
+		var lean := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.04, 0.12)
+		var side := Vector3(-lean.y, 0.0, lean.x) if lean.length() > 0.001 else Vector3.RIGHT
+		side = side.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6))
+		var bend := a + Vector3(lean.x * 0.4, h * 0.55, lean.y * 0.4)
+		var tip := a + Vector3(lean.x, h, lean.y)
+		_blade(B, a, bend, tip, side, rng.randf_range(0.03, 0.045), [3, 4, 3][k % 3])
+		var droop := (tip - bend).normalized() + Vector3(lean.x, -0.25, lean.y) * 2.0
+		_ear(B, tip - (tip - bend).normalized() * 0.03, droop, 0.15, 0.05, side, [5, 25, 5, 3][k % 4])
+	B.part_end(false, false)
+
+
+# maize: a tall flat stalk, three or four long arching leaves, a tassel (17 triangles a plant)
+static func _corn_plant(B: Mesher, rng: RandomNumberGenerator) -> void:
+	B.part_begin(Vector3.ZERO, 0)
+	var h := rng.randf_range(1.9, 2.4)
+	var top := Vector3(rng.randf_range(-0.06, 0.06), h, rng.randf_range(-0.06, 0.06))
+	var face := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+	_blade(B, Vector3(0, -0.02, 0), Vector3(top.x * 0.5, h * 0.5, top.z * 0.5), top, face, 0.05, 6)
+	var nl := 3 + (rng.randi() % 2)
+	for k in nl:
+		var y := 0.45 + k * (h - 0.9) / nl
 		var d := Vector2.from_angle(k * 2.4 + rng.randf_range(-0.4, 0.4))
-		var L := rng.randf_range(0.5, 0.7) * (1.0 - k * 0.08)
+		var L := rng.randf_range(0.6, 0.85)
 		var f := Vector3(top.x * y / h, y, top.z * y / h)
-		_ribbon(B, [f, f + Vector3(d.x * L * 0.35, 0.22, d.y * L * 0.35), f + Vector3(d.x * L * 0.7, 0.2, d.y * L * 0.7), f + Vector3(d.x * L, -0.02, d.y * L)],
-			Vector3(-d.y, 0.0, d.x), [0.035, 0.05, 0.04, 0.005], [6, 7, 11][k % 3])
-	for k in 3:
-		var d2 := Vector2.from_angle(k * 2.1)
-		_spike(B, top - Vector3(0, 0.05, 0), top + Vector3(d2.x * 0.12, 0.28, d2.y * 0.12), 0.012, 8)
-	var cy := h * 0.48
-	_grain(B, Vector3(top.x * 0.48 + 0.07, cy, top.z * 0.48), Vector3(0.35, 1.0, 0.0), 0.24, 0.045, 8, 7)
+		var dir := Vector3(d.x, 0.0, d.y)
+		_blade(B, f, f + dir * L * 0.45 + Vector3(0, 0.3, 0), f + dir * L + Vector3(0, -0.05, 0), Vector3(-d.y, 0.0, d.x), 0.085, [6, 7, 11][k % 3])
+	for k in 2:
+		var d2 := Vector2.from_angle(k * PI * 0.5 + 0.3) * 0.13
+		B.card(top - Vector3(0.015, 0.02, 0), top + Vector3(0.015, -0.02, 0), top + Vector3(d2.x, 0.3, d2.y), 8, -1.0, 1.0, 0.0)
+	B.part_end(false, false)
 
 
 # cabbage: a pale round heart wrapped in a few spreading outer leaves
 static func _cabbage_head(B: Mesher, rng: RandomNumberGenerator) -> void:
 	_lump(B, rng, Vector3(0, 0.15, 0), Vector3(0.17, 0.15, 0.17), [10, 9, 10], 0.15, 0)
-	for k in 6:
-		var d := Vector2.from_angle(k * TAU / 6.0 + rng.randf_range(-0.3, 0.3))
-		var side := Vector3(-d.y, 0, d.x) * 0.1
+	for k in 4:
+		var d := Vector2.from_angle(k * TAU / 4.0 + rng.randf_range(-0.3, 0.3))
+		var side := Vector3(-d.y, 0, d.x) * 0.12
 		var f := Vector3(d.x * 0.08, 0.04, d.y * 0.08)
 		_leaf(B, f - side, f + side, Vector3(d.x * 0.26, 0.16, d.y * 0.26), Vector3(d.x * 0.36, 0.05, d.y * 0.36), [9, 11, 9][k % 3])
 
@@ -554,6 +579,18 @@ class Mesher:
 		var base := V.size()
 		for p in [a, b, c]:
 			V.append(p); N.append(n); UV.append(uv); UV2.append(Vector2.ZERO); C.append(_col(p))
+		I.append_array(PackedInt32Array([base, base + 1, base + 2]))
+
+	## a card triangle (drawn from both sides by the card material): e* = across-blade coordinate (-1 edge .. 0 spine)
+	func card(a: Vector3, b: Vector3, c: Vector3, cell: int, ea: float, eb: float, ec: float) -> void:
+		var n := (c - a).cross(b - a).normalized()
+		var uv := FarmPieces.cell_uv(cell)
+		var base := V.size()
+		var e := [ea, eb, ec]
+		var k := 0
+		for p in [a, b, c]:
+			V.append(p); N.append(n); UV.append(uv); UV2.append(Vector2(0.0, e[k])); C.append(_col(p))
+			k += 1
 		I.append_array(PackedInt32Array([base, base + 1, base + 2]))
 
 	## a quad a b c d going round clockwise seen from outside

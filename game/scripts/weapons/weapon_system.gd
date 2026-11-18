@@ -41,6 +41,12 @@ var _look := Vector2.ZERO
 var _press := {}                   # input presses latched until the next frame consumes them
 var _bob_t := 0.0
 var _shot := {}
+# ---- hooks for the level's game loop (game.js playFrame) ----
+var step_hook := Callable()        ## called with STEP at the start of every fixed step (AI.update runs there)
+var kill_hook := Callable()        ## called at the end of on_kill(r): the rest of game.js onKill (XP, gems, drops)
+var dmg_mul_hook := Callable()     ## IB.WeaponDrops.dmgMul(id): the gun's tier x level multiplier
+var external_hitstop := false      ## the level counts G.hitstop down and sets `frozen` (game.js frame: dt = 0)
+var frozen := false                ## hit-stop: the simulation dt is 0 this frame (the pose keeps the raw dt)
 
 # ---- legacy (HUD, loot, cards, tests) ----
 var defs := {}                     # id -> weapon def (loot code swaps in defs with attachments applied)
@@ -309,7 +315,11 @@ func _process(dt: float) -> void:
 	_sync_legacy()
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not sim_input
 	var alive: bool = p["alive"]
-	hitstop = maxf(0.0, hitstop - dt)
+	if not external_hitstop:
+		hitstop = maxf(0.0, hitstop - dt)
+	var raw_dt := dt
+	if frozen:
+		dt = 0.0   # game.js frame(): while G.hitstop > 0 the play frame runs with dt = 0 (W.pose keeps dtRaw)
 	# weapon switching / actions (game.js frame)
 	if alive and override_def.is_empty():
 		if _press.has("slot") and int(_press["slot"]) <= loadout.size():
@@ -334,6 +344,8 @@ func _process(dt: float) -> void:
 	while _acc >= STEP and steps < 4:
 		_acc -= STEP
 		steps += 1
+		if step_hook.is_valid():
+			step_hook.call(STEP)
 		throwables.update(STEP)
 		launchers.update(STEP, actx)
 		projectiles.update(STEP, actx)
@@ -354,13 +366,13 @@ func _process(dt: float) -> void:
 	vm.update(ws, dt, _ctx(inp))
 	if mag() != mag0 or ws["state"] != st0:
 		ammo_changed.emit()
-	gear.update(dt)
+	gear.update(raw_dt)
 	if not override_def.is_empty():
 		ws["hidden"] = true   # piloting BOLT: no gun in the hands
 	# FOV: aim zoom, plus a small widen at sprint and a kick while sliding
 	var cw: Variant = vm.current(ws)
 	var aim_zoom: float = (1.0 / float(cw["def"]["scopeZoom"]) if InkWeapons.truthy(cw["def"].get("scopeZoom")) else InkWeapons.nz(cw["def"].get("aimZoom"), 0.85)) if cw != null else 0.85
-	fov_kick += ((0.1 if p["sliding"] else (0.05 if p["sprinting"] else 0.0)) - fov_kick) * minf(1.0, dt * 8.0)
+	fov_kick += ((0.1 if p["sliding"] else (0.05 if p["sprinting"] else 0.0)) - fov_kick) * minf(1.0, raw_dt * 8.0)
 	var target_mul: float = (1.0 + (aim_zoom - 1.0) * float(ws["aim"])) * (1.0 + fov_kick)
 	if absf(target_mul - fov_mul) > 0.002:
 		fov_mul = target_mul
@@ -375,16 +387,16 @@ func _process(dt: float) -> void:
 		cam.set_meta("ads_zoom", InkLook.vfov(100.0 * fov_mul, aspect) / InkLook.vfov(100.0, aspect))
 		cam.set_meta("fov_mul", fov_mul)
 		# camera recoil (game.js: camera.rotation = pitch + recoilP, yaw + recoilY), on top of the player's own look
-		shake = maxf(0.0, shake - dt * 2.5)
+		shake = maxf(0.0, shake - raw_dt * 2.5)
 		var co: Variant = player.get("cam_offset")   # player.gd: shake, trauma, landing kick, death tip
 		var off: Vector2 = co if co is Vector2 else Vector2.ZERO
 		cam.rotation.x = float(ws["recoilP"]) + off.x
 		cam.rotation.y = float(ws["recoilY"]) + off.y
 	# render side
 	throwables.sync(t_all)
-	launchers.sync(dt, t_all, cam)
+	launchers.sync(raw_dt, t_all, cam)
 	vm.portrait = false
-	vm.pose(ws, dt, p, _look.x, _look.y, head_bob, t_all)
+	vm.pose(ws, raw_dt, p, _look.x, _look.y, head_bob, t_all)
 	_look = Vector2.ZERO
 	_press.clear()
 
@@ -417,6 +429,8 @@ func _up(id: String) -> float:
 
 
 func _wd_mul(id: Variant) -> float:
+	if dmg_mul_hook.is_valid():
+		return float(dmg_mul_hook.call(id))
 	var v: Variant = WeaponsEnv.call_cls("WeaponDrops", "dmg_mul", [id])
 	return float(v) if v != null else 1.0
 
@@ -534,6 +548,8 @@ func on_kill(r: Variant) -> void:
 		Sfx.play("crunch", {"pos": Vector2(float(WeaponsEnv.g(r, "x")), float(WeaponsEnv.g(r, "z")))})
 	launchers.on_kill(r)
 	gear.on_kill()
+	if kill_hook.is_valid():
+		kill_hook.call(r)
 
 
 func do_shove() -> void:

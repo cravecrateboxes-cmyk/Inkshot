@@ -55,6 +55,9 @@ func _ready() -> void:
 	var W := EnemyWorld.open(bw, areas, {"pad": 8.0})
 	var build_ms := Time.get_ticks_msec() - t0
 	ai.set_world(W); ai.set_level(1)
+	t0 = Time.get_ticks_msec()
+	ai.prewarm(18)
+	print("enemies_farmlands: 18 trooper rigs prewarmed in %d ms" % (Time.get_ticks_msec() - t0))
 	print("enemies_farmlands: %d areas, nav grids built in %d ms" % [areas.size(), build_ms])
 	var gs: Array = []
 	for g: Dictionary in posts:
@@ -113,7 +116,7 @@ func _ready() -> void:
 					bad["under"] += 1
 					deepest = maxf(deepest, g - r.y)
 					if g - r.y > 0.2 and first_bad == "": first_bad = "%s %s under the ground at (%.2f, %.2f) y %.2f ground %.2f" % [r.type, r.state, r.x, r.z, r.y, g]
-				if not fly and r.state != "attack" and r.y > W.floor_at(r.x, r.z, r.y + 0.4) + 0.75:
+				if not fly and r.state != "attack" and r.fvy == 0.0 and r.y > W.floor_at(r.x, r.z, r.y + 0.4) + 0.75:   # (falling off a ledge: fvy < 0)
 					bad["float"] += 1
 				if fly and r.y + float(r.v["y1"]) > r.ceil + 0.05:
 					bad["ceil"] += 1
@@ -133,7 +136,7 @@ func _ready() -> void:
 	ok(bad["inside"] * 1000 < rf, "robots inside a solid box in under 0.1 %% of robot-frames (%d of %d)" % [bad["inside"], rf])
 	# a ground robot's feet (r.gy) glide up to the floor at 14 / s (ai.js): walking uphill they trail it by a few cm
 	ok(deepest < 0.2, "nobody below the ground by more than 0.2 m (deepest %.3f m; %d robot-frames 5 cm+ under) %s" % [deepest, bad["under"], first_bad])
-	ok(bad["float"] == 0, "ground robots stand on the floor (%d robot-frames more than 0.75 m above it)" % bad["float"])
+	ok(bad["float"] == 0, "ground robots stand on the floor unless falling (%d robot-frames more than 0.75 m above it)" % bad["float"])
 	ok(bad["ceil"] == 0, "flyers stay under anything overhead (%d)" % bad["ceil"])
 	var any_area_fought := false
 	for zi: int in woke_by_area:

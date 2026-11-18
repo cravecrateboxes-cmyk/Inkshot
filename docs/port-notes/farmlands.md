@@ -139,6 +139,11 @@ evac / west border against Pine Ridge (mountains-*), factory against Toy Town (g
 - Stream: lighter water; the water shader reads the depth under each pixel and draws a light band and an ink line
   where it meets the bank.
 Numbers after the fixes: drop 602 draw calls / 2.78 M primitives, wheat from 40 m 401 / 2.04 M, stream 494 / 1.86 M.
+Third pass: wheat and maize rebuilt as single cards seen from both sides (farm_crop_card.gdshader, FARM_CARD:
+blade edges inked from UV2.y, no shell): wheat 7 triangles a plant (a flat bent 3-triangle stalk, a 4-triangle
+spindle ear), 6 plants a clump every 0.4 m; maize 17 triangles. Crops are laid after everything else and skip any
+spot within 0.6 m of a solid box. The drop knoll boulder that stood in the wheat moved out; a paddock hedge no longer
+crosses the east wheat field. Drop view now 601 draw calls / 2.40 M primitives.
 
 ## Known weaknesses (worst first)
 1. Crop plants are low-poly spikes and ribbons in the kit style; close up the wheat reads as a field of ears, the maize
