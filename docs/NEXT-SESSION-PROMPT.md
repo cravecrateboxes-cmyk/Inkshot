@@ -104,5 +104,13 @@ run their benches and tests), then continue; do not start over.
 - The previous session ran several agents in parallel with strict file ownership per area and independent reviewers. That
   worked well, but it hit the account's 5-hour usage limit once; keep parallel work to what the limit allows and commit
   often so nothing is lost.
-- AWS: the owner has stopped AWS boxes from older work and offered them; they were not needed. Leave them alone unless
-  asked. When all work is finished, remind the owner to terminate them and rotate the AWS key.
+- **AWS: the owner wants the AWS boxes used** to speed the work up, and has said not to worry about the bill. Three boxes
+  exist, all stopped at the pause: one GPU box (g5.2xlarge) and two CPU boxes (m6i.2xlarge). `tools/aws/gpu.py` controls
+  them (`status`, `launch [n]`, `run <file.sh>`, `put` / `get`, `stop`, `terminate`, `cleanup`; read its header and the
+  `job` / `cpujob` helpers). It takes the limited AWS key from the environment variables that are already set for this
+  environment; never print, log or commit the key. Put the slow rendering there: Inkbolt reference shots (the browser game
+  takes 3 minutes or more to boot in software GL here, seconds on a GPU) and Godot screenshot runs (lavapipe here). Set the
+  box up once (Godot 4.4.1, Node, Playwright's Chromium, both repos synced), wrap it so `tools/gd.sh shot` and the
+  `tools/ref` scripts can run remotely, and check one render matches a local one before relying on it. The boxes were set
+  up earlier for Blender work on Inkbolt, so check what is installed first. Stop the boxes whenever they sit idle. When all
+  work is finished, terminate everything with `cleanup` and remind the owner to rotate the AWS key.

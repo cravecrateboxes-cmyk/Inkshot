@@ -1,0 +1,14 @@
+{
+ "bucket": "inkbolt-gpu-2718282b42",
+ "setup": true,
+ "instance": "i-06650c22e917b930b",
+ "ready": [
+  "i-06650c22e917b930b",
+  "i-051a8eb61350870f9",
+  "i-01c8a54d82cb4866d"
+ ],
+ "cpu": [
+  "i-051a8eb61350870f9",
+  "i-01c8a54d82cb4866d"
+ ]
+}
