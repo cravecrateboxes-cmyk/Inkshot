@@ -458,6 +458,7 @@ func start_level() -> void:
 	profile.save()
 	_hud_level(0)
 	_apply_settings()
+	_warm_pictures()
 	FxEnv.mode = "play"
 	FxEnv.level = map_level()
 	player.sim_input = shot_mode or smoke
@@ -670,8 +671,38 @@ func _kit_opened() -> void:
 			am.append({"id": id, "mag": int(g["mag"]), "size": int(weapons.vm.mag_size(weapons.ws, g["def"])), "spare": InkWeapons.get_reserve(weapons.ws, g), "cur": weapons.ws["cur"] == id})
 	ui.kit.ammo = am
 	ui.kit.max_hp = float(weapons.p.get("maxHp", 100.0))
+	_kit_pictures()
 	ui.kit.run = {"level": map_level(), "name": LEVEL_NAME, "time": float(run.get("time", 0.0)), "kills": int(run.get("kills", 0)), "retries": int(run.get("retries", 0)), "deaths": int(run.get("deaths", 0))}
 	Sfx.play("ui")
+
+
+## the field kit paints item pictures that are ready when it opens; the ones still being drawn (InkThumbs renders one
+## every few frames) appear when the queue is done
+func _kit_pictures() -> void:
+	if not InkThumbs.busy():
+		return
+	var t0 := Time.get_ticks_msec()
+	while InkThumbs.busy() and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	if ui.kit.is_open:
+		ui.kit.render()
+
+
+## ask InkThumbs for the pictures of every gun and item the player owns, so the field kit and the loot cards open
+## with them drawn
+func _warm_pictures() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for id: Variant in profile.arsenal():
+		var k: String = ui.kit._gun_key(str(id))
+		var i := k.find(":")
+		if i > 0:
+			InkThumbs.pic(k.substr(0, i), k.substr(i + 1))
+	for it: Variant in (profile.gear().get("inv", []) as Array):
+		var k2: String = ui.kit._gear_key(it)
+		var j := k2.find(":")
+		if j > 0:
+			InkThumbs.pic(k2.substr(0, j), k2.substr(j + 1))
 
 
 func _kit_closed() -> void:
@@ -1360,17 +1391,19 @@ func _shot(n: String, out: String) -> void:
 			var g2 := ai.spawn_garrison("soldier", b.x, b.z, face, -2, {"state": "alert", "leash": 1.0})
 			await _frames(40)
 			if n == "firing":
+				# the trigger held on full auto, saved on frame 6 (as reference/shots/vfx/tracer-rifle-f6)
 				var tgt: EnemyRobot = g2 if g2 != null else g1
-				var shots := 0
-				for k in 40:
+				var fr := -1
+				for k in 60:
 					if tgt != null and tgt.on:
 						_aim_at(Vector3(tgt.x, tgt.y + 1.0, tgt.z))
-					if weapons.fire():
-						shots += 1
-						if shots >= 4:
+					if weapons.fire() and fr < 0:
+						fr = 0
+					if fr >= 0:
+						fr += 1
+						if fr >= 6:
 							break
 					await get_tree().process_frame
-				await _frames(1)
 			else:
 				_aim_at(Vector3((a.x + b.x) * 0.5, fw.height_at((a.x + b.x) * 0.5, (a.z + b.z) * 0.5) + 0.9, (a.z + b.z) * 0.5))
 				await _frames(2)
@@ -1390,8 +1423,17 @@ func _shot(n: String, out: String) -> void:
 			await _frames(20)
 			var ex := Vector3(pos2.x - sin(yaw2) * 12.0, 0.0, pos2.y - cos(yaw2) * 12.0)
 			ex.y = fw.height_at(ex.x, ex.z)
+			# the reference is a level-1 blast: the same effect intensity here (Boom.level_start sets it from the level)
+			Boom.level_start({"theme": fw.look.shim.theme}, 1.0)
 			weapons.projectiles.explode(ex.x, ex.y + 0.45, ex.z, 3.0, 0.0, 0.0, {"type": "bomber", "x": ex.x, "z": ex.z})
-			await _frames(9)
+			await _frames(5)
+			await _save(out, "explosion-f5")
+			await _frames(3)
+			await _save(out, "explosion-f9")
+			await _frames(6)
+			await _save(out, "explosion-f16")
+			Boom.level_start({"theme": fw.look.shim.theme}, float(map_level()))
+			return
 		"loot":
 			_quiet()
 			var fs3 := _flat_spot()
@@ -1451,7 +1493,10 @@ func _shot(n: String, out: String) -> void:
 			return
 		"fieldkit":
 			ui.kit.open(0)
-			await _frames(90)
+			await _frames(10)
+			while InkThumbs.busy():
+				await get_tree().process_frame
+			await _frames(10)
 		"pause":
 			ui.pause_game()
 			await _frames(20)

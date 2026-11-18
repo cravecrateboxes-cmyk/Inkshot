@@ -21,6 +21,7 @@ crawler gunner bomber drone soldier mech grenadier rocketeer blader hawk jet.
 
 ## Running
     tools/gd.sh run res://scenes/test/enemies_tests.tscn                       # 400 checks
+    tools/gd.sh run res://scenes/test/enemies_farmlands.tscn                   # the real Farmlands map, 123 checks
     cd /home/user/inkbolt_/Source && flock /tmp/inkshot-render.lock node /home/user/Inkshot/game/scripts/bench/enemies_ref.js <out>
         # TYPES=a,b  SHOTS=0 (numbers only). ~7 min here (boot 30 s). Writes <out>/enemies_ref.json (14 MB) + frames/*.png
     tools/gd.sh run res://scenes/test/enemies_compare.tscn -- --ref=<out>/enemies_ref.json [--only=x --verbose=1 --trace=1]
@@ -35,7 +36,7 @@ Numbers (the running Inkbolt vs the port, same seeded Math.random, same scripted
 every drawn part every 3rd frame (max 8e-5), corpse matrices (2e-7), events (hurt / fire / explode / kill: same frames,
 values within 1e-3), the variant rolled at spawn, the hit volumes, and for the four trooper types the world positions of
 12 rig bones (hips, spine, head, hands, forearms, shins, feet, muzzle): live 0.6 to 2.1 cm, dying 2.5 cm (see gaps).
-Pictures: see the end of this file.
+Pictures: see "Pictures" at the end of this file.
 
 ## What was fixed in this stage (all found with the numeric compare)
 1. Tests (JS proves the test wrong, the port right):
@@ -141,7 +142,29 @@ the 7 areas: 1.4 to 1.5 s at open(); flow-field BFS 10 to 50 ms on the worker. A
    (0.3 to 0.55 s per 120 x 120 m area here), ZoneBoxWorld.query is not thread safe so it cannot move to a thread.
 4. Garrison leash and spawn_garrison are additions (Inkbolt has no garrisons); everything else follows ai.js.
 5. Rendering with the map's sun shadow on robots is wired (shadow variant) but the side-by-sides below are on the
-   mountains test map; Farmlands has not been seen with enemies yet (map in progress elsewhere).
+   mountains test map; Farmlands has not been seen with enemies on screen yet (headless check only).
+8. Trooper motion strips: from the second frame on, Inkbolt's own pictures show the trooper away from the point its
+   camera tracks (its camera is aimed at r.x / r.z; the drawn rig is up to ~1.5 m off, closer to the camera), while the
+   port draws it on that point; the first frame of each strip and every rigid robot agree. The numbers of the same runs
+   (bones, muzzle, events) agree, so this looks like a drawing artefact of the reference capture's second pass (the
+   rig reused after AI.clear), not a difference in behaviour; not resolved.
+9. The bench mutes effects: the blob contact shadow (FX.blob, called every frame through EnemyEnv.blob in the game),
+   muzzle flashes and puffs are not in the Godot pictures (they are in the library shots).
+10. The library turnaround of a trooper shows a pooled rig already blended into its low-ready pose and a random
+   colourway: the Godot turnaround is rendered with `--warm=150 --tv=soldier:2,grenadier:2,rocketeer:1,mech:0` to match.
 6. enemies_tests' flat-arena flow field (EnemyWorld.flat, unthreaded) costs ~40 ms per BFS on this box every 0.25 s:
    tests only; the game uses open() (threaded) or from_zone_world().
 7. The old `enemy.gd` placeholder still exists; the level must switch to EnemyAI.
+
+## Pictures (left / top Inkbolt, right / bottom Inkshot; all opened and checked)
+Kept in the repo: `docs/port-notes/proof/enemies-*.jpg`
+- enemies-gunner-strip.jpg, enemies-jet-strip.jpg, enemies-crawler-strip.jpg, enemies-blader-kusari-strip.jpg: live AI,
+  same seed, same frames, same camera as the running Inkbolt (keep / windup / attack / recover / stagger / death):
+  pose, lid, gun, wheels, rotors, flames, pods, chain, flash tell and the ink corpse agree frame for frame.
+- enemies-soldier-turnaround.jpg, enemies-mech-turnaround.jpg, enemies-drone-turnaround.jpg: the library's 2.8 m
+  turnaround over the same three views (kit colours, helmet, rig pose agree; the blob shadow is muted in the bench).
+All 36 sheets (every type: strips, front / 34 portraits, turnarounds) are made by enemies_proof.py from a bench run.
+Commands used (local, under the render lock; the AWS farm was not used: access was not permitted in this session):
+    flock /tmp/inkshot-render.lock tools/gd.sh shot res://scenes/bench/enemies_bench.tscn -- --ref=<ref>/enemies_ref.json --out=<gd> --turnaround=1
+    ... --turnaround-only=1 --warm=150 --tv=soldier:2,grenadier:2,rocketeer:1,mech:0      (trooper turnarounds)
+    python3 game/scripts/bench/enemies_proof.py <ref> <gd> <proof>
