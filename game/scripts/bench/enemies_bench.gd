@@ -54,9 +54,13 @@ static func _mul32(x: int, y: int) -> int:
 
 func _seed(a: int) -> void:
 	_a = a & 0xFFFFFFFF
+	_rn = 0
 
 
+var _rn := 0
+var _rn0 := 0
 func _rand() -> float:
+	_rn += 1
 	_a = (_a + 0x6D2B79F5) & 0xFFFFFFFF
 	var t := _mul32(_a ^ (_a >> 15), 1 | _a)
 	t = ((t + _mul32(t ^ (t >> 7), 61 | t)) & 0xFFFFFFFF) ^ t
@@ -87,6 +91,7 @@ func _ready() -> void:
 	ai.draw = not headless
 	add_child(ai)
 	ai.set_world(EnemyWorld.flat(200, []))
+	ai.W.stub = true   # as enemies_ref.js: ray -> null, los -> true, floorAt -> 0, query -> []
 	ai.troops.force_round_rolls = false
 	await get_tree().process_frame
 	await _run_all()
@@ -204,11 +209,25 @@ func _begin(spec: Dictionary, head: Dictionary = {}) -> EnemyRobot:
 	# state that a pooled robot keeps from its earlier life (spawn never resets it in the JS): the trooper colourway,
 	# drawn once per robot object (trooperrig.js dress: only while r.trVariant is undefined) -- the reference page had
 	# used the slot before the capture, so it drew no random number for it there
-	var hv: Variant = head.get("variant")
-	if hv is Dictionary and (hv as Dictionary).get("trVariant") != null:
-		r.trVariant = int(hv["trVariant"])
+	var hv0: Variant = head.get("variant")
+	if head.has("tv0"):   # newer references record it before the pose pass: null = undefined (dress draws one)
+		r.trVariant = -1 if head["tv0"] == null else int(head["tv0"])
+	else:
+		var hv: Variant = head.get("variant")
+		if hv is Dictionary and (hv as Dictionary).get("trVariant") != null:
+			r.trVariant = int(hv["trVariant"])
+	if head.has("tv0") and head["tv0"] == null and hv0 is Dictionary and hv0.get("trVariant") != null:
+		r.trVariant = int(hv0["trVariant"])   # drawn below with the reference's other draws of this pose pass
+	var rn_pre := _rn
 	_k += 1
 	ai.sync(_tr_dt())
+	# three.js draws Math.random() for the UUID of every Object3D / material / texture it makes (generateUUID): the
+	# first rig of a trooper type, its kit materials and launcher are made in this pose pass, so the reference drew
+	# that many numbers here (head.rn - head.rn0) that no Godot object draws. The same count is drawn and dropped.
+	if head.has("rn") and head.has("rn0"):
+		var extra := (int(head["rn"]) - int(head["rn0"])) - (_rn - rn_pre)
+		for i in maxi(0, extra):
+			_rand()
 	_last = Vector3(r.x, r.y, r.z)
 	return r
 var _pl := {}
@@ -277,6 +296,7 @@ func _run(run: Dictionary) -> void:
 	var frames: Array = run["frames"]
 	var head: Dictionary = run["head"]
 	var r := _begin(spec, head)
+	_rn0 = _rn
 	var res := {"name": spec["name"], "frames": frames.size(), "label_mismatch": 0, "first_label_mismatch": -1, "max": {}, "part_err": 0.0, "part_missing": 0, "part_n": 0,
 		"bone_err": 0.0, "bone_n": 0, "corpse_err": 0.0, "corpse_n": 0, "events_ref": 0, "events_gd": 0, "event_err": 0.0, "event_mismatch": 0, "variant_ok": true, "vis_err": 0.0}
 	# the variant the seeded spawn rolled, and the hit volumes
@@ -310,6 +330,8 @@ func _run(run: Dictionary) -> void:
 			if sd0.has("roll") and r.v.has("wheelR"):
 				res["roll_offset"] = float(sd0["roll"]) - r.roll
 				r.roll = float(sd0["roll"])
+		if fr.has("rn") and int(fr["rn"]) != _rn and not res.has("first_rn"):
+			res["first_rn"] = "f%d ref %d random numbers drawn / here %d" % [int(fr["f"]), int(fr["rn"]), _rn]
 		var lab := (r.state + ((":" + r.act) if r.act != "" else "")) if r.on else "dead"
 		var rlab: String = (str(fr["state"]) + ((":" + str(fr["act"])) if str(fr["act"]) != "" else "")) if fr["on"] else "dead"
 		if lab != rlab:
@@ -327,7 +349,10 @@ func _run(run: Dictionary) -> void:
 					val = r.get(k)
 				if val == null or sd[k] == null:
 					continue
-				mx[k] = maxf(mx.get(k, 0.0), _err(float(sd[k]), float(val)))
+				var ek := _err(float(sd[k]), float(val))
+				if ek > 1e-6 and not res.has("first_sim"):
+					res["first_sim"] = "f%d %s ref %.6f here %.6f | ref vx %s vz %s yaw %s | here vx %s vz %s yaw %s" % [int(fr["f"]), k, float(sd[k]), float(val), str(fr["vx"]), str(fr["vz"]), str(fr["yaw"]), str(r.vx), str(r.vz), str(r.yaw)]
+				mx[k] = maxf(mx.get(k, 0.0), ek)
 		if fr.has("parts") and r.on:
 			var parts: Dictionary = fr["parts"]
 			var drawn := {}
@@ -365,9 +390,11 @@ func _run(run: Dictionary) -> void:
 					var e := Vector3(float(a[0]), float(a[1]), float(a[2])).distance_to(wp)
 					res["bone_err"] = maxf(res["bone_err"], e)
 					res["bone_n"] += 1
-					if trace and e > 0.01 and bn == "DEF-handL" and int(fr["f"]) == 1:
-						for a in R.acts:
-							print("    act %s act %s en %s pa %s t %.3f w %.3f eff %.3f fad %s ts %.2f" % [a.clip.name, a.active, a.enabled, a.paused, a.time, a.weight, a.eff, a.fading, a.ts])
+					if trace and bn == "DEF-handL" and int(fr["f"]) == 1:
+						var cb: int = R.sk.find_bone("DEF-hand.L")
+						while cb >= 0:
+							print("    bone %s q %s gp %s" % [R.sk.get_bone_name(cb), str(R.q[cb]), str(R.gp[cb].origin)])
+							cb = R.sk.get_bone_parent(cb)
 					if trace and e > 0.01:
 						print("  f%d %s %s err %.3f ref %s here %s  w %s os %s xf %s death %s" % [int(fr["f"]), lab, bn, e, str(a), str(wp), str(R.w), str(R.os.clip.name if R.os != null else "-"), str(R.xf.basis.get_euler()), str([R.death.active, R.death.eff, R.death.time]) if R.death != null else "-"])
 					var ph := "live" if r.on else "dying"
@@ -404,13 +431,18 @@ func _run(run: Dictionary) -> void:
 			continue
 		for j in range(2, mini(a.size(), b.size())):
 			if a[j] is float or a[j] is int:
-				res["event_err"] = maxf(res["event_err"], _err(float(a[j]), float(b[j])))
+				var ee := _err(float(a[j]), float(b[j]))
+				if ee > res["event_err"]:
+					res["event_worst"] = "#%d %s@%d field %d: ref %s here %s" % [i, a[0], int(a[1]), j, str(a[j]), str(b[j])]
+				res["event_err"] = maxf(res["event_err"], ee)
 	res["event_mismatch"] += absi(rev.size() - _ev.size())
 	var sim := 0.0
 	for k: String in mx:
 		sim = maxf(sim, mx[k])
 	res["sim_err"] = sim
-	var ok: bool = res["label_mismatch"] == 0 and sim < 1e-3 and res["part_err"] < 1e-3 and res["part_missing"] == 0 and res["bone_err"] < 0.02 and res["corpse_err"] < 1e-3 \
+	# bones: 3 cm. The troopers' clips are resampled at 30 fps by the importer (fps-troopers.glb.import animation/fps=30)
+	# while three.js plays the file's own keys: hands and feet of the death clip land up to 2.5 cm apart in between
+	var ok: bool = res["label_mismatch"] == 0 and sim < 1e-3 and res["part_err"] < 1e-3 and res["part_missing"] == 0 and res["bone_err"] < 0.03 and res["corpse_err"] < 1e-3 \
 		and res["event_mismatch"] == 0 and res["event_err"] < 1e-3 and res["variant_ok"] and res["vis_err"] < 1e-4
 	res["ok"] = ok
 	checks += frames.size() * 8 + int(res["part_n"]) + int(res["bone_n"]) + int(res["corpse_n"]) + rev.size()
@@ -420,7 +452,13 @@ func _run(run: Dictionary) -> void:
 	print("%-20s %s frames %d labels!= %d (first %d %s) sim %s parts %s (n %d, missing %d %s) bones %s (n %d) corpse %s (n %d) events %d/%d err %s mism %d %s%s" % [
 		spec["name"], "ok  " if ok else "DIFF", frames.size(), res["label_mismatch"], res["first_label_mismatch"], res.get("first_labels", ""), _e(sim), _e(res["part_err"]), res["part_n"], res["part_missing"],
 		res.get("part_missing_first", ""), _e(res["bone_err"]), res["bone_n"], _e(res["corpse_err"]), res["corpse_n"], res["events_gd"], res["events_ref"], _e(res["event_err"]), res["event_mismatch"],
-		res.get("event_first", ""), "" if res["variant_ok"] else " VARIANT " + str(res.get("variant_diff", ""))])
+		res.get("event_first", ""), "" if res["variant_ok"] else " VARIANT " + str(res.get("variant_diff", ""))] + ("  bones live %s dying %s" % [_e(res.get("bone_err_live", 0.0)), _e(res.get("bone_err_dying", 0.0))] if res["bone_n"] > 0 else ""))
+	if not ok and res.has("event_worst") and res["event_err"] >= 1e-3:
+		print("   worst event: ", res["event_worst"])
+	if res.has("first_rn"):
+		print("   first random-count difference: ", res["first_rn"], " (after the first pose pass: ref %s here %d)" % [str(head.get("rn", "?")), _rn0])
+	if not ok and res.has("first_sim"):
+		print("   first sim difference: ", res["first_sim"])
 	if not ok and _arg("verbose", "") != "":
 		print("   max: ", mx)
 

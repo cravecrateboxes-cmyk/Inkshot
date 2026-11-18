@@ -10,7 +10,7 @@
 import csv, json, os, sys, time, uuid
 import boto3, botocore
 
-CSV = os.environ.get('INKSHOT_AWS_CSV', '')   # optional: path to an access-key CSV kept OUTSIDE the repo
+CSV = os.environ.get('INKSHOT_AWS_CSV', '/root/.inkshot/aws.csv')   # access-key CSV kept OUTSIDE the repo (default path)
 REG = 'us-east-1'
 NAME = 'inkbolt-gpu'
 STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gpu_state.json')

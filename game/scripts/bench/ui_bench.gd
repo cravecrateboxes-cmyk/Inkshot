@@ -140,6 +140,8 @@ func _hud_states(names: PackedStringArray) -> void:
 			_:
 				if n.begins_with("hud-v-"):
 					_hud_variant(H, n.trim_prefix("hud-v-"))
+				elif n.begins_with("peek-"):
+					_hud_variant(H, n)
 		H._process(0.0)
 		for k in 8:
 			H._chip(1.0)   # the damage chip has drained in the capture (1.5 s after the hit)
@@ -163,6 +165,8 @@ func _hud_states(names: PackedStringArray) -> void:
 		H.dim(0.0)
 		H.kit(null, -1)
 		H.cloak("")
+		H.peek("drop", null)
+		H.peek("gear", null)
 	H.queue_free()
 	bg.queue_free()
 
@@ -227,6 +231,21 @@ func _hud_variant(H: InkHud, v: String) -> void:
 		"dim": H.dim(0.5)
 		"slots-2": H.slots([{"slot": 1, "cls": "pistol", "on": true}, {"slot": 2, "cls": "sniper", "on": false}])
 		"slots-shotgun": H.slots([{"slot": 1, "cls": "shotgun", "on": false}, {"slot": 2, "cls": "rocket", "on": true}, {"slot": 3, "cls": "sniper", "on": false}])
+		"peek-gun", "peek-item":
+			H.profile = fixture_profile()
+			if v == "peek-gun":
+				H.peek("drop", {"id": "rivet", "tier": "orange", "level": 1, "roll": null, "wx": 0, "wy": 0, "wz": 0})
+			else:
+				var it: Dictionary = {}
+				for x: Dictionary in H.profile.gear()["inv"]:
+					if String(x["type"]) == "shield" and String(x["rarity"]) == "rare":
+						it = x
+				H.peek("gear", {"item": it, "uid": 77, "wx": 0, "wy": 0, "wz": 0})
+			var root := H._cur("peekCard")
+			root["s"]["opacity"] = "1"
+			root["tf"] = "matrix(1, 0, 0, 1, 700, 150)"
+			root.erase("_m")
+			H.sc.dom._prepare(root)
 		_:
 			if v.begins_with("loot-"):
 				var items: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/bench/data/ui_loot_items.json"))
@@ -239,15 +258,15 @@ func _hud_variant(H: InkHud, v: String) -> void:
 
 ## the profile of the Inkbolt captures (tools/scratch/ui/dom_dump2.js: level 12 cleared, 4120 gems, rivet / buzz / pip
 ## carried, shields, vests and attachments): scripts/bench/data/ui_save.json is that page's save
-static func fixture_profile(spent := false) -> InkProfile:
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/bench/data/ui_save.json"))
+static func fixture_profile(spent := false, tall := false) -> InkProfile:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/bench/data/ui_save%s.json" % ("1080" if tall else "")))
 	var p := InkProfile.new(false)
 	var slot: Dictionary = d["slot"]
 	slot["gear"] = InkLoot.migrate_gear(d["gear"])
 	if not (slot.get("gunTier") is Dictionary):
 		slot["gunTier"] = {}
 	if spent:
-		var d2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/bench/data/ui_save2.json"))
+		var d2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/bench/data/%s.json" % ("ui_save1080_2" if tall else "ui_save2")))
 		slot["skills"] = d2["slot"]["skills"]
 		slot["xp"] = d2["slot"]["xp"]
 	p.slot = slot
@@ -276,11 +295,15 @@ func _kit_states(names: PackedStringArray) -> void:
 	add_child(K)
 	await get_tree().process_frame
 	for n: String in names:
-		K.set_profile(fixture_profile(n.begins_with("skills-spent") or n == "character"))
+		var tall := get_viewport().get_visible_rect().size.y * get_viewport().get_stretch_transform().get_scale().y >= 900.0
+		K.set_profile(fixture_profile(n.begins_with("skills-spent") or n == "character", tall))
+		# the capture's carried guns' ammo (dom_dump2.js: rivet 30/48 240, buzz 30/36 240, pip 47/47 250; pip in hand)
+		K.ammo = [{"id": "rivet", "mag": 30, "size": 48, "spare": 240}, {"id": "buzz", "mag": 30, "size": 36, "spare": 240}, {"id": "pip", "mag": 47, "size": 47, "spare": 250, "cur": true}]
 		K.is_open = true
 		K.visible = true
 		K.tab = 0
 		K.sel = {"k": "slot", "i": 2}
+		K.slot_cur = 2 if n == "inventory" else 0
 		match n:
 			"inventory":
 				K.sel = {"k": "slot", "i": 2}
@@ -295,6 +318,8 @@ func _kit_states(names: PackedStringArray) -> void:
 				K.skill_sel = "overload"
 			"character":
 				K.tab = 2
+				K.max_hp = 310.0
+				K.run = {"level": 1, "name": "Pine Ridge", "time": 5, "kills": 0, "retries": 3, "deaths": 0}
 			_:
 				if n.begins_with("card-"):
 					var parts := n.trim_prefix("card-").split("-")
@@ -326,9 +351,9 @@ func _menu_states(names: PackedStringArray) -> void:
 			"fail":
 				M.fail()
 			"title-continue":
-				M.title({"slot": {"id": 1, "level": 1, "player_level": 14, "gems": 4120, "highest": 12, "campaign": 69, "xp_frac": 0.0, "saved_ago": "just now"}, "level_name": "Pine Ridge"})
+				M.title({"slot": {"id": 1, "level": 1, "player_level": 14, "gems": 4120, "highest": 12, "campaign": 69, "xp_frac": 0.0, "saved_ago": "just now"}, "level_name": "Pine Ridge", "tip": 1})
 			"title-first-run":
-				M.title({"slot": null})
+				M.title({"slot": null, "level_name": "Toy Town", "tip": 3})
 			"loader":
 				M.hide_menu()
 				var LD := InkLoader.new()

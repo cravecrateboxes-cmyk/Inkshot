@@ -12,7 +12,7 @@ extends RefCounted
 const BAKED := 0.02
 ## palette cells: [display colour, surface class] (classes: data/surfaces.json)
 const CELLS := [
-	["#3F6B2E", 7], ["#557F36", 7], ["#6E9442", 7], ["#D2B055", 7], ["#E6CF7E", 7], ["#B4954A", 7], ["#5E8E35", 7], ["#86A947", 7],
+	["#3F6B2E", 7], ["#557F36", 7], ["#6E9442", 7], ["#D2B055", 5], ["#E8D27E", 5], ["#B08E44", 5], ["#5E8E35", 7], ["#86A947", 7],
 	["#CDB86A", 7], ["#86AE5E", 7], ["#B3CF86", 7], ["#4F7A3E", 7], ["#9A4F3A", 9], ["#7A3F2F", 9], ["#B8B2A2", 8], ["#8A8474", 8],
 	["#A7A398", 1], ["#7E7A70", 1], ["#4A4E55", 2], ["#8C939A", 2], ["#8E5634", 3], ["#8A6440", 4], ["#5E4330", 4], ["#E8E6DF", 0],
 	["#B8443A", 0], ["#D9C27A", 7], ["#7D9A4A", 7], ["#A08A55", 7], ["#6E5038", 6], ["#5B412D", 6], ["#E39A2C", 0], ["#2A2A30", 2],
@@ -81,10 +81,16 @@ static func piece(name: String) -> Dictionary:
 	rng.seed = hash(name)
 	match name:
 		"Hedge_A", "Hedge_B", "Hedge_C":
-			_hedge(B, rng, 4.0)
+			_hedge(B, rng, 4.0, 1)
+			_cols[name] = [[0.0, 0.95, 0.0, 2.0, 0.95, 0.7, 0]]
+		"Hedge_A_far", "Hedge_B_far", "Hedge_C_far":
+			rng.seed = hash(name.substr(0, 7))
+			_hedge(B, rng, 4.0, 0)
 			_cols[name] = [[0.0, 0.95, 0.0, 2.0, 0.95, 0.7, 0]]
 		"WheatRow":
-			_row(B, rng, 8.0, 0.74, 0.5, 0.95, WHEAT, 0.07)
+			_row(B, rng, 8.0, 0.8, 0.22, 0.98, WHEAT, 0.035, 0.5)
+		"WheatRow_far":
+			_row(B, rng, 8.0, 0.8, 0.22, 0.98, WHEAT, 0.0, 2.0)
 		"CornRow":
 			_corn(B, rng, 8.0)
 		"Cabbage":
@@ -108,6 +114,17 @@ static func piece(name: String) -> Dictionary:
 	var P := B.finish()
 	_pieces[name] = P
 	return P
+
+
+## surface class a bullet meets on a code-built piece (data/surfaces: 7 foliage, 9 brick, 4 wood, 2 metal)
+static func hit_class(name: String) -> int:
+	if name.begins_with("Hedge") or name.begins_with("Wheat") or name.begins_with("Corn") or name == "Cabbage" or name == "HayRoll":
+		return 7
+	match name:
+		"Chimney": return 9
+		"Bridge": return 4
+		"RelayTower": return 2
+	return 1
 
 
 static func cols(name: String) -> Array:
@@ -154,40 +171,47 @@ static func _lump(B: Mesher, rng: RandomNumberGenerator, c: Vector3, r: Vector3,
 	B.part_end()
 
 
-static func _hedge(B: Mesher, rng: RandomNumberGenerator, L: float) -> void:
+static func _hedge(B: Mesher, rng: RandomNumberGenerator, L: float, sub: int) -> void:
 	var n := 4
 	for k in n:
 		var x := -L * 0.5 + (k + 0.5) * L / n + rng.randf_range(-0.2, 0.2)
 		var h := rng.randf_range(0.82, 1.08)
-		_lump(B, rng, Vector3(x, 0.95 * h, rng.randf_range(-0.12, 0.12)), Vector3(0.82, 0.98 * h, 0.76), HEDGE, 0.12, 1)
+		_lump(B, rng, Vector3(x, 0.95 * h, rng.randf_range(-0.12, 0.12)), Vector3(0.82, 0.98 * h, 0.76), HEDGE, 0.12, sub)
 	# a lower fill between the lumps so the stretch reads as one hedge
 	_lump(B, rng, Vector3(0, 0.55, 0), Vector3(L * 0.52, 0.62, 0.66), HEDGE, 0.06, 0)
 
 
-# a crop row: a prism along x, cross-section a trapezoid, jagged top, 0.5 m steps
-static func _row(B: Mesher, rng: RandomNumberGenerator, L: float, wb: float, wt: float, h: float, cells: Array, jag: float) -> void:
-	var steps := int(L / 0.5)
-	B.part_begin(Vector3(0, h * 0.4, 0), 2)
+# a crop row: a ridge along x (a broad foot, a narrow crest), the crest cut into ears every third of a metre so the
+# row's top edge reads ragged, as standing wheat does
+static func _row(B: Mesher, rng: RandomNumberGenerator, L: float, wb: float, wt: float, h: float, cells: Array, jag: float, step := 0.34) -> void:
+	var steps := int(L / step)
+	B.part_begin(Vector3(0, h * 0.35, 0), 2)
 	var prev := []
 	for s in steps + 1:
 		var x := -L * 0.5 + s * L / steps
-		var hh := h * (1.0 + rng.randf_range(-jag, jag))
-		var w2 := wt * 0.5 * (1.0 + rng.randf_range(-0.15, 0.15))
-		var ring := [Vector3(x, 0.0, -wb * 0.5), Vector3(x, hh, -w2), Vector3(x, hh, w2), Vector3(x, 0.0, wb * 0.5)]
+		var hh := h * (1.0 + (jag if s % 2 == 0 else -jag) + rng.randf_range(-0.03, 0.03))
+		var w2 := wt * 0.5 * (1.0 + rng.randf_range(-0.2, 0.2))
+		var mid := wb * 0.36
+		var ring := [Vector3(x, 0.0, -wb * 0.5), Vector3(x, hh * 0.62, -mid), Vector3(x, hh, -w2), Vector3(x, hh, w2), Vector3(x, hh * 0.62, mid), Vector3(x, 0.0, wb * 0.5)]
 		if not prev.is_empty():
-			var cl: int = cells[rng.randi() % cells.size()]
-			B.quad(prev[0], prev[1], ring[1], ring[0], cl)
-			B.quad(prev[1], prev[2], ring[2], ring[1], cells[(s * 7) % cells.size()])
-			B.quad(prev[2], prev[3], ring[3], ring[2], cl)
+			var c_side: int = cells[2] if s % 3 else cells[0]
+			B.quad(prev[0], prev[1], ring[1], ring[0], cells[2])
+			B.quad(prev[1], prev[2], ring[2], ring[1], c_side)
+			B.quad(prev[2], prev[3], ring[3], ring[2], cells[1] if s % 2 else cells[0])
+			B.quad(prev[3], prev[4], ring[4], ring[3], c_side)
+			B.quad(prev[4], prev[5], ring[5], ring[4], cells[2])
 		prev = ring
 	_cap(B, prev, 1.0, cells[2])
+	var first := []
 	var x0 := -L * 0.5
-	_cap(B, [Vector3(x0, 0, -wb * 0.5), Vector3(x0, h, -wt * 0.5), Vector3(x0, h, wt * 0.5), Vector3(x0, 0, wb * 0.5)], -1.0, cells[2])
-	B.part_end()
+	for q: Vector3 in [Vector3(x0, 0, -wb * 0.5), Vector3(x0, h * 0.62, -wb * 0.36), Vector3(x0, h, -wt * 0.5), Vector3(x0, h, wt * 0.5), Vector3(x0, h * 0.62, wb * 0.36), Vector3(x0, 0, wb * 0.5)]:
+		first.append(q)
+	_cap(B, first, -1.0, cells[2])
+	B.part_end(false, false)   # no shell: dozens of parallel ridges would draw a lattice of ink lines
 
 
 static func _corn(B: Mesher, rng: RandomNumberGenerator, L: float) -> void:
-	# maize: a leafy wall with a ragged crown and tassels, 2.1 - 2.4 m
+	# maize: a leafy wall with a ragged crown and tassels, 2.0 - 2.4 m
 	var steps := int(L / 0.6)
 	B.part_begin(Vector3(0, 1.0, 0), 2)
 	var prev := []
@@ -196,15 +220,16 @@ static func _corn(B: Mesher, rng: RandomNumberGenerator, L: float) -> void:
 		var hh := rng.randf_range(2.0, 2.4)
 		var bulge := rng.randf_range(0.30, 0.42)
 		var ring := [Vector3(x, 0.0, -0.18), Vector3(x, hh * 0.45, -bulge), Vector3(x, hh, -0.08), Vector3(x, hh, 0.08), Vector3(x, hh * 0.45, bulge), Vector3(x, 0.0, 0.18)]
-		if not prev.is_empty():
+		if prev.is_empty():
+			_cap(B, ring, -1.0, 6)
+		else:
 			for q in 5:
 				var cl: int = [6, 7, 6, 11, 7][(q + s) % 5]
 				if q == 2:
 					cl = 8
 				B.quad(prev[q], prev[q + 1], ring[q + 1], ring[q], cl)
 		prev = ring
-	for q in 4:
-		_cap_tri(B, prev[0], prev[q + 1], prev[q + 2], 1.0, 6)
+	_cap(B, prev, 1.0, 6)
 	B.part_end()
 
 
@@ -400,7 +425,9 @@ class Mesher:
 		tri(a, b, c, cell)
 		tri(a, c, d, cell)
 
-	func part_end(radial := false) -> void:
+	func part_end(radial := false, shell := true) -> void:
+		if not shell:
+			return
 		# averaged normals per position (welded by rounding)
 		var acc := {}
 		for k in range(_p0, V.size()):

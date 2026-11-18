@@ -40,7 +40,11 @@ func _fit() -> void:
 	if vp is Window:
 		st = vp.get_stretch_transform().get_scale().x
 	var px := vp.get_visible_rect().size * st
-	var d := InkCss.dpr
+	window_px = px
+	# one CSS px of the capture = window height / the capture's height (Inkbolt's layouts were captured at
+	# 1280 x 720, the field kit also at 1920 x 1080: hi_res picks those on tall windows)
+	var d := maxf(0.25, px.y / ref_h)
+	InkCss.dpr = d
 	css_size = px / d
 	dom.dpr = d
 	dom.scale = Vector2.ONE * d / st
@@ -52,9 +56,21 @@ func css_pos(p: Vector2) -> Vector2:
 	return (p - dom.global_position) / dom.scale
 
 
+var ref_h := 720.0
+var window_px := Vector2(1280, 720)
+## use the 1920 x 1080 captures (assets/ui/layout/1080/) when the window is at least 900 px tall and they exist
+var hi_res := false
+
+
 func show_layout(n: String) -> void:
 	layout_name = n
+	if hi_res and window_px.y >= 900.0 and FileAccess.file_exists("res://assets/ui/layout/1080/%s.json" % n):
+		n = "1080/" + n
 	var d := InkDom.load_layout(n)
+	var h := float(d.get("h", 720))
+	if not is_equal_approx(h, ref_h):
+		ref_h = h
+		_fit()
 	variants = d.get("variants", {})
 	_state = ""
 	_base.clear()
@@ -213,7 +229,12 @@ func settle() -> void:
 static var _lib := {}
 
 
+static var hi_lib := false   ## templates from the 1080 captures (set by the screen that shows them)
+
+
 static func lib(n: String) -> Dictionary:
+	if hi_lib and FileAccess.file_exists("res://assets/ui/layout/1080/%s.json" % n):
+		n = "1080/" + n
 	if not _lib.has(n):
 		_lib[n] = InkDom.load_layout(n)
 	return _lib[n]

@@ -5,7 +5,8 @@
 The repo (/home/user/Inkshot) and the Inkbolt checkout (/home/user/inkbolt_) are mirrored on every box at the SAME
 absolute paths, so commands and their arguments run unchanged there. Only changed files travel (S3, size + mtime).
 
-  farm.py exec [--gpu|--cpu] [--put PATH]... [--get DIR]... [--timeout S] -- <shell command>
+  farm.py exec [--gpu|--cpu|--any] [--inkbolt] [--put PATH]... [--get DIR]... [--timeout S] -- <shell command>
+      (--inkbolt also mirrors /home/user/inkbolt_; automatic for 'node ...' and tools/ref/ commands)
       sync the working tree, upload each --put file / folder (e.g. a reference JSON in a scratch folder), run the
       command in /home/user/Inkshot on the least busy box, then download each --get folder back to the same path.
       The command's output tail is printed; exit code = the command's.
@@ -73,6 +74,7 @@ def sync(root):
 
 BOX_PRE = r'''
 set +e
+export GODOT=/opt/godot/godot HOME=/root
 B=$IB_BUCKET
 mkdir -p /home/user /work/out
 exec 9>/work/sync.lock; flock 9
@@ -107,12 +109,13 @@ def _box_script(cmd, puts, gets, jid, kind):
 
 
 def exec_(argv, shot=False):
-    kind, puts, gets, timeout, i = 'cpu', [], [], 3600, 0
+    kind, puts, gets, timeout, i, inkbolt = 'cpu', [], [], 3600, 0, False
     while i < len(argv) and argv[i] != '--':
         a = argv[i]
         if a == '--gpu': kind = 'gpu'
         elif a == '--cpu': kind = 'cpu'
         elif a == '--any': kind = 'any'
+        elif a == '--inkbolt': inkbolt = True
         elif a == '--put': puts.append(os.path.abspath(argv[i + 1])); i += 1
         elif a == '--get': gets.append(os.path.abspath(argv[i + 1])); i += 1
         elif a == '--timeout': timeout = int(argv[i + 1]); i += 1
@@ -126,7 +129,7 @@ def exec_(argv, shot=False):
     if kind == 'gpu' and not _running('gpu'):
         print('farm: GPU box not running, using a CPU box'); kind = 'cpu'
     n = sync(REPO)
-    inkb = any('ref' in x or 'inkbolt' in x for x in rest)
+    inkb = inkbolt or (rest and rest[0] == 'node') or any('tools/ref/' in x for x in rest)
     if inkb:
         n += sync(INKBOLT)
     jid = time.strftime('%m%d%H%M%S') + uuid.uuid4().hex[:4]

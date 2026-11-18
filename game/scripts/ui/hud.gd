@@ -49,6 +49,7 @@ const PICK := {"health": "#5BCF4A", "ammo": "#5B9BF5", "weapon": "#FFB21E", "gem
 
 var sc: InkScreen
 var V := {}               ## widget id -> {state: root element}
+var SNAP := {}            ## "id|state" -> captured styles of a top-level layer's subtree ("id|" = the base capture)
 var cur_state := {}       ## widget id -> state shown
 var wpn := {"id": "", "name": "", "cls": "pistol", "level": 0, "mag": 0, "magSize": 0, "reserve": 0, "reloading": false, "reloadFrac": 0.0}
 var last := {}
@@ -110,7 +111,7 @@ func _build() -> void:
 	_variants("health", {"ok": "", "low": "hud-v-hp-low"})
 	_variants("stamina", {"on": "", "slide": "hud-v-st-slide", "low": "hud-v-st-low", "full": "hud-v-st-full"})
 	_variants("weapon", {"ok": "", "low": "hud-v-wp-low", "empty": "hud-v-wp-empty", "out": "hud-v-wp-out", "reload": "hud-v-wp-reload", "melee": "hud-v-wp-melee", "inf": "hud-v-wp-inf"})
-	_variants("prompt", {"low": "hud-v-wp-low", "empty": "hud-v-wp-empty", "out": "hud-v-wp-out", "reload": "hud-v-wp-reload"}, "#callouts")
+	_variants("prompt", {"low": "hud-v-wp-low", "empty": "hud-v-wp-empty", "out": "hud-v-wp-out", "reload": "hud-v-wp-reload"}, "#callouts", true)
 	_variants("lvTag", {"ok": "", "gain": "hud-v-xp-gain", "max": "hud-v-xp-max"})
 	_variants("lvPts", {"on": "hud-v-xp-pts"}, "", true)
 	_variants("hitmark", {"off": "", "hit": "hud-v-hit-hit", "core": "hud-v-hit-core", "kill": "hud-v-hit-kill"})
@@ -137,6 +138,7 @@ func _build() -> void:
 		if f.begins_with("hud-v-loot-") and f.ends_with(".json"):
 			lv[f.trim_prefix("hud-v-loot-").trim_suffix(".json")] = f.trim_suffix(".json")
 	_variants("lootCard", lv, "", true)
+	_variants("peekCard", {"gun": "peek-gun", "item": "peek-item"}, "#hud", true)
 	for k: String in V.keys():
 		for st: String in V[k].keys():
 			sc.hide_el(V[k][st], true)
@@ -190,6 +192,24 @@ func _variants(id: String, states: Dictionary, parent_sel := "", optional := fal
 				parent = sc.q("#" + String(pp["id"]))
 			elif not pp.is_empty():
 				parent = sc.q(String(pp["tag"]) + "." + String(pp.get("cls", "")).replace(" ", "."))
+		if not base.is_empty() and int(base.get("p", -1)) == -1:
+			# a top-level layer (#dim, #hurt): grafting would paint it over the HUD; its states restyle the base copy
+			var L0: Array = InkScreen.lib(src).get("els", [])
+			var r0 := InkScreen.find_in(L0, "#" + id)
+			if r0 >= 0:
+				var snap: Array = []
+				for i0: int in InkScreen.subtree_of(L0, r0):
+					var x0: Dictionary = L0[i0]
+					snap.append({"s": (x0["s"] as Dictionary).duplicate(), "vis": x0.get("vis", 1), "bf": x0.get("bf"), "af": x0.get("af")})
+				SNAP[id + "|" + st] = snap
+				V[id][st] = base
+				if not SNAP.has(id + "|") :
+					var base_snap: Array = []
+					for i1: int in InkScreen.subtree_of(sc.dom.els, int(base["i"])):
+						var x1: Dictionary = sc.dom.els[i1]
+						base_snap.append({"s": (x1["s"] as Dictionary).duplicate(), "vis": x1.get("vis", 1), "bf": x1.get("bf"), "af": x1.get("af")})
+					SNAP[id + "|"] = base_snap
+			continue
 		var g := sc.graft(src, "#" + id, parent)
 		if not g.is_empty():
 			V[id][st] = g
@@ -238,6 +258,16 @@ func _pool_rows(box_id: String, row_sel: String, src: String, n: int, tag := "")
 	pools[key] = []
 	if found.is_empty():
 		return
+	# the list box takes its geometry from the capture that shows rows (an empty box was captured 0 x 0, and #ticker
+	# is a 3D layer whose picture is sized by its box)
+	var sb := InkScreen.find_in(L, "#" + box_id)
+	if src != "hud-v-base" and sb >= 0 and not box.is_empty():
+		box["l"] = (L[sb]["l"] as Array).duplicate()
+		for kk: String in ["tf", "to"]:
+			if L[sb].has(kk):
+				box[kk] = L[sb][kk]
+		box.erase("_m")
+		sc.dom._prepare(box)
 	# a base-document copy of these rows is replaced by the pool
 	if src == "hud-v-base":
 		for e: Dictionary in sc.qa(row_sel, box):
@@ -251,8 +281,9 @@ func _pool_rows(box_id: String, row_sel: String, src: String, n: int, tag := "")
 		var at := Vector2(float(L[r2]["l"][0]), float(L[r2]["l"][1]) + pitch * maxf(0.0, i - (found.size() - 1)))
 		var g := sc.graft_list(L, r2, box, at)
 		sc.hide_el(g, true)
-		g["hug"] = true
-		sc.reflow_row(g, "right")   # remembers the captured gaps before any text changes
+		if box_id == "feed":
+			g["hug"] = true
+			sc.reflow_row(g, "right")   # remembers the captured gaps before any text changes
 		pools[key].append({"el": g, "y": at.y, "src": src, "r": r2})
 
 
@@ -262,6 +293,23 @@ func _show(id: String, st: String) -> void:
 	if cur_state.get(id, "#") == st:
 		return
 	cur_state[id] = st
+	var snap_key := id + "|" + (st if SNAP.has(id + "|" + st) else "")
+	if SNAP.has(snap_key):
+		var b: Dictionary = V[id].values()[0]
+		var list := InkScreen.subtree_of(sc.dom.els, int(b["i"]))
+		var snap: Array = SNAP[snap_key]
+		for k0 in mini(list.size(), snap.size()):
+			var x: Dictionary = sc.dom.els[list[k0]]
+			x["s"] = (snap[k0]["s"] as Dictionary).duplicate()
+			x["vis"] = snap[k0]["vis"]
+			for kk: String in ["bf", "af"]:
+				if snap[k0][kk] != null:
+					x[kk] = (snap[k0][kk] as Dictionary).duplicate()
+				else:
+					x.erase(kk)
+		sc.hide_el(b, false)
+		_changed = true
+		return
 	for k: String in V[id].keys():
 		var e: Dictionary = V[id][k]
 		sc.hide_el(e, k != st)
@@ -466,12 +514,15 @@ func score(zone: int, total: int, _time: float, left: int) -> void:
 func pips(total: int, cur: int, cleared: int) -> void:
 	if not _chg("pips", "%d:%d:%d" % [total, cur, cleared]):
 		return
-	# captured pip styles: plain / cur (base), done (score-zero variant)
+	# captured pip styles: plain / cur (base), done (score-zero variant), read from the captures themselves
 	var styles := {}
-	for st: String in V["pips"].keys():
-		for i: Dictionary in children_of(V["pips"][st]):
-			var cls: String = i.get("cls", "")
-			styles[cls] = i
+	for src: String in ["hud-v-base", "hud-v-score-zero"]:
+		var L: Array = InkScreen.lib(src).get("els", [])
+		var r := InkScreen.find_in(L, "#pips")
+		for k0: int in InkScreen.subtree_of(L, r).slice(1):
+			var cls: String = L[k0].get("cls", "")
+			if not styles.has(cls):
+				styles[cls] = L[k0]
 	var root: Dictionary = V["pips"]["ok"]
 	_show("pips", "ok")
 	var kids := children_of(root)
@@ -812,8 +863,14 @@ func _recolour(root: Dictionary, from_hex: String, to_hex: String) -> void:
 	_changed = true
 
 
-## the item card over a gun / gear in the world (source use | rack | drop | gear); spec {id, tier, level, roll} or
-## {item, uid}; the world point is set with peek_at(). The card is InkCard (item_card.gd) built from captured cards.
+## the item card over a gun / gear in the world (hud.js H.peek + gear.js peekHtml / peekItemHtml): source use | rack |
+## drop | gear (that priority); spec {id, tier, level, roll, melee} for a gun or {item} for gear, plus the world point
+## wx, wy, wz the card floats over (peek_track places it every frame); null clears that source
+var profile: InkProfile   ## the player's profile: the card's stats and the "vs yours" comparison
+var _peek_spec: Variant = null
+var _peek_w := Vector3.INF
+
+
 func peek(src: String, spec: Variant) -> void:
 	_peek[src] = spec
 	var p: Variant = _peek["use"] if _peek["use"] != null else (_peek["rack"] if _peek["rack"] != null else (_peek["drop"] if _peek["drop"] != null else _peek["gear"]))
@@ -821,15 +878,158 @@ func peek(src: String, spec: Variant) -> void:
 	if key == _peek_key:
 		return
 	_peek_key = key
-	if peek_card != null:
-		peek_card.show_spec(p)
-
-
-var peek_card: Node   ## InkCard host (optional; item_card.gd)
+	_peek_spec = p
+	if p == null or not (p is Dictionary):
+		_hide_widget("peekCard")
+		return
+	var d: Dictionary = p
+	_peek_w = Vector3(float(d.get("wx", 0)), float(d.get("wy", 0)), float(d.get("wz", 0))) if d.has("wx") else Vector3.INF
+	if d.has("item"):
+		_peek_item(d["item"])
+	else:
+		_peek_gun(d)
 
 
 func peek_key() -> String:
 	return _peek_key
+
+
+func _peek_rows(root: Dictionary, lines: Array, mine: Array) -> void:
+	var L: Array = InkScreen.lib("peek-gun").get("els", [])
+	var up := InkScreen.find_in(L, ".cmp.up")
+	var dn := InkScreen.find_in(L, ".cmp.dn")
+	sc.vlist(sc.q(".ic-stats", root), lines.size(), func(row: Dictionary, i: int) -> void:
+		var l: Dictionary = lines[i]
+		_txt(sc.q("span", row), String(l.get("label", "")), "left")
+		_txt(sc.q("b", row), String(l.get("txt", "")), "right")
+		var cm := sc.q(".cmp", row)
+		if cm.is_empty():
+			return
+		var c := 0
+		for m: Dictionary in mine:
+			if m.get("key", "") == l.get("key", "") and l.has("v") and m.has("v"):
+				c = InkCard._cmp(float(l["v"]), m["v"], int(l.get("better", 0)))
+		sc.hide_el(cm, c == 0)
+		if c != 0:
+			var src := up if c > 0 else dn
+			if src >= 0:
+				cm["s"] = (L[src]["s"] as Dictionary).duplicate()
+			_txt(cm, "▲" if c > 0 else "▼", "centre"))
+
+
+func _peek_gun(d: Dictionary) -> void:
+	var id: String = d.get("id", "")
+	var def: Dictionary = InkData.weapons().get(id, {})
+	if def.is_empty():
+		_hide_widget("peekCard")
+		return
+	_show("peekCard", "gun")
+	var root := _cur("peekCard")
+	var tiers := {"gray": ["Standard", "#C9C6BE"], "green": ["Tuned", "#6BE05A"], "blue": ["Rare", "#4A9BFF"], "purple": ["Epic", "#B77BFF"], "orange": ["Legendary", "#FF9A2E"]}
+	var tier: String = d.get("tier", "gray")
+	var T: Array = tiers.get(tier, tiers["gray"])
+	var lines: Array = []
+	var mine: Array = []
+	var have := false
+	if profile != null:
+		have = profile.arsenal().has(id)
+		if have:
+			mine = InkCard.gun_stats(id, profile)
+		var S0: Dictionary = profile.slot
+		for k: String in ["gunTier", "gunLevel", "gunRoll"]:
+			if not (S0.get(k) is Dictionary):
+				S0[k] = {}
+		var keep := [S0["gunTier"].get(id), S0["gunLevel"].get(id), S0["gunRoll"].get(id)]
+		S0["gunTier"][id] = tier
+		S0["gunLevel"][id] = maxf(1.0, float(d.get("level", 1)))
+		if d.get("roll") is Dictionary:
+			S0["gunRoll"][id] = d["roll"]
+		lines = InkCard.gun_stats(id, profile, false)   # gear.js: gunStats(G, id, null): the drop without your mods
+		var names := ["gunTier", "gunLevel", "gunRoll"]
+		for i in 3:
+			if keep[i] == null:
+				S0[names[i]].erase(id)
+			else:
+				S0[names[i]][id] = keep[i]
+	var req := sc.qa("span", sc.q(".ic-req", root))
+	if req.size() >= 2:
+		_txt(req[0], "%s %s" % [T[0], cls_name(String(def.get("cls", "pistol")))], "left")
+		_txt(req[1], "Lv %d" % maxi(1, int(d.get("level", 1))), "right")
+	_txt(sc.q(".ic-name", root), InkGunSkins.gun_name(id, tier, String(def.get("name", id))), "centre")
+	var vs := sc.q(".ic-vs", root)
+	sc.hide_el(vs, not have)
+	if have:
+		_txt(vs, "vs yours · " + InkGunSkins.gun_name(id, profile.tier_of(id), String(def.get("name", id))), "left")
+	_peek_rows(root, lines, mine)
+	var pic := sc.q(".ic-pic", root)
+	if not pic.is_empty():
+		pic["thumb"] = "gun:%s@%s" % [id, tier]
+	_txt(sc.q(".ic-tag", root), "Owned" if have else "New gun", "centre")
+	_recolour(sc.q(".inv-card", root), "#FF9A2E", T[1])
+	_peek_flow(root)
+
+
+func _peek_item(it: Dictionary) -> void:
+	_show("peekCard", "item")
+	var root := _cur("peekCard")
+	var TL: Dictionary = InkLoot.T()
+	var rc: Dictionary = TL["rarityById"].get(it.get("rarity", "common"), {})
+	var req := sc.qa("span", sc.q(".ic-req", root))
+	if req.size() >= 2:
+		_txt(req[0], "%s %s" % [rc.get("name", ""), TL["types"].get(it.get("type", ""), {}).get("name", "Gear")], "left")
+		_txt(req[1], "Lv %d" % int(it.get("level", 1)), "right")
+	_txt(sc.q(".ic-name", root), String(it.get("name", "")), "centre")
+	var lines: Array = []
+	for l: Dictionary in InkLoot.stat_lines(it):
+		lines.append({"label": l["k"], "txt": l["v"]})
+	var vs := sc.q(".ic-vs", root)
+	var other: Variant = profile.worn(InkLoot.slot_of(it)) if profile != null and InkLoot.is_worn(it) else null
+	sc.hide_el(vs, not (other is Dictionary))
+	if other is Dictionary:
+		_txt(vs, "vs yours · " + String(other.get("name", "")), "left")
+	_peek_rows(root, lines, [])
+	var pic := sc.q(".ic-pic", root)
+	if not pic.is_empty():
+		pic["thumb"] = "gear:" + String(it.get("type", ""))
+	_recolour(sc.q(".inv-card", root), "#4A9BFF", String(rc.get("color", "#E4DFD3")))
+	_peek_flow(root)
+
+
+func _peek_flow(root: Dictionary) -> void:
+	var card := sc.q(".inv-card", root)
+	sc.vflow_init(card)
+	sc.vflow(card)
+	root["l"] = [root["l"][0], root["l"][1], card["l"][2], card["l"][3]]
+	root["s"]["opacity"] = "0" if _peek_w == Vector3.INF else root["s"].get("opacity", "1")
+	_changed = true
+
+
+## hud.js peekTrack: anchor the card's bottom centre over its world point, scale with distance, keep it on screen
+func peek_track(cam: Camera3D, player_pos: Vector3) -> void:
+	var root := _cur("peekCard")
+	if root.is_empty() or _peek_w == Vector3.INF or cam == null:
+		return
+	if cam.is_position_behind(_peek_w):
+		root["s"]["opacity"] = "0"
+		_changed = true
+		return
+	var sp := cam.unproject_position(_peek_w)
+	var vs := cam.get_viewport().get_visible_rect().size
+	var p := sp / vs * sc.css_size
+	var d := Vector2(_peek_w.x - player_pos.x, _peek_w.z - player_pos.z).length()
+	var k := clampf(3.2 / maxf(1.0, d), 0.55, 1.0)
+	var w := float(root["l"][2]) * k
+	var h := float(root["l"][3]) * k
+	var W := sc.css_size.x
+	var Hh := sc.css_size.y
+	var x := clampf(p.x, w / 2.0 + 8.0, W - w / 2.0 - 8.0)
+	var y := clampf(p.y, h + 8.0, Hh - 8.0)
+	root["s"]["opacity"] = "1"
+	root["tf"] = "matrix(%f, 0, 0, %f, %f, %f)" % [k, k, x - w / 2.0 - float(root["l"][0]), y - h - float(root["l"][1])]
+	root["to"] = "0px 0px"
+	root.erase("_m")
+	sc.dom._prepare(root)
+	_changed = true
 
 
 ## lanes: 'call' (under the crosshair), 'tick[:tone]' (pickup ticker), 'note' (notice card), 'banner' (default)
@@ -902,7 +1102,10 @@ func _key_text(e: Dictionary, t: String) -> void:
 	var wa := InkCss.text_width(after, s)
 	var cw := float(chip["l"][2])
 	var total := wb + sp + cw + sp + wa
-	var x0 := float(e["l"][0]) + InkScreen._pad_x(s) * 0.5
+	var x0 := float(txt[0][0]) if not txt.is_empty() else float(e["l"][0]) + InkCss.px(s.get("paddingLeft", 0)) + InkCss.px(s.get("borderLeftWidth", 0))
+	if not e.has("_kx0"):
+		e["_kx0"] = x0
+	x0 = float(e["_kx0"])
 	if String(s.get("textAlign", "")) == "center":
 		x0 = float(e["l"][0]) + (float(e["l"][2]) - total) * 0.5
 	e["txt"] = [[x0, y, before], [x0 + wb + sp + cw + sp, y, after]]
@@ -982,7 +1185,21 @@ func _tick_row(row: Dictionary, text: String, tone: String, pool_e: Dictionary) 
 				row["cls"] = want
 				break
 			k += 1
-	_key_text(row, text)
+	var chip := sc.q(".k", row)
+	if text.contains("(") or not chip.is_empty():
+		_key_text(row, text)
+		return
+	# a plain row hugs its text and stays right-aligned (the ticker is a right-aligned column)
+	var old: Array = row.get("txt", [])
+	if not old.is_empty() and String(old[0][2]) == text:
+		return
+	var x0 := float(row["l"][0])
+	sc.set_text(row, text, "right")
+	var moved := float(row["l"][0]) - x0
+	if moved != 0.0:
+		for c: Dictionary in sc.children(row):
+			sc.shift_tree(c, Vector2(moved, 0))
+	_changed = true
 
 
 func _call_row(row: Dictionary, text: String) -> void:
@@ -1052,11 +1269,13 @@ func dim(f: float) -> void:
 		# captured at 0.5: --tone = 0.5^1.35, --vig = 0.9; children opacity scale with them
 		var kids := children_of(root)
 		if kids.size() >= 2:
-			if not kids[0].has("_op0"):
-				kids[0]["_op0"] = String(kids[0]["s"].get("opacity", "1")).to_float()
-				kids[1]["_op0"] = String(kids[1]["s"].get("opacity", "1")).to_float()
+			var snap2: Array = SNAP.get("dim|on", [])
+			kids[0]["_op0"] = String(snap2[1]["s"].get("opacity", "1")).to_float() if snap2.size() > 2 else 1.0
+			kids[1]["_op0"] = String(snap2[2]["s"].get("opacity", "1")).to_float() if snap2.size() > 2 else 1.0
 			kids[0]["s"]["opacity"] = str(float(kids[0]["_op0"]) * pow(qv, 1.35) / pow(0.5, 1.35))
 			kids[1]["s"]["opacity"] = str(float(kids[1]["_op0"]) * minf(1.0, qv * 1.8) / 0.9)
+			if kids.size() >= 3 and snap2.size() > 3:
+				kids[2]["s"]["opacity"] = str(String(snap2[3]["s"].get("opacity", "1")).to_float() * minf(1.0, qv * 1.8) / 0.9)
 	var hud_a := 1.0 if qv <= 0.6 else maxf(0.0, 1.0 - (qv - 0.6) / 0.35)
 	var h := sc.q("#hud")
 	if not h.is_empty():

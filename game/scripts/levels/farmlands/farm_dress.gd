@@ -159,7 +159,7 @@ func decals_and_clutter(kit: FarmKit) -> void:
 						hit = true
 						break
 				if hit and rng.randf() < 0.6:
-					pick = ["dress:GrassTuft", "dress:GrassTuft2", "dress:GrassTuft", "dress:StonesA", "dress:GrassTuft2", "dress:GrassTuft", "dress:LeafPile"][rng.randi() % 7]
+					pick = ["dress:GrassTuft", "dress:GrassTuft2", "dress:GrassTuft", "dress:StonesA", "dress:GrassTuft2", "dress:GrassTuft", "dress:StonesB"][rng.randi() % 7]
 			if pick != "":
 				kit.put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "shade": 0.0, "no_shadow": true, "s": rng.randf_range(1.0, 1.6), "block": 40.0, "range": 70.0})
 				clutter += 1

@@ -221,7 +221,7 @@ static func _area(p: PackedVector2Array) -> float:
 static func fill(ci: CanvasItem, pts: PackedVector2Array, c: Color) -> void:
 	if c.a <= 0.002 or pts.size() < 3 or _area(pts) < 0.05:
 		return
-	if pts.size() == 4 or Geometry2D.triangulate_polygon(pts).size() >= 3:
+	if Geometry2D.triangulate_polygon(pts).size() >= 3:
 		ci.draw_colored_polygon(pts, c)
 
 
@@ -233,7 +233,7 @@ static func ring(ci: CanvasItem, outer: PackedVector2Array, inner: PackedVector2
 	for i in n:
 		var j := (i + 1) % n
 		var q := PackedVector2Array([outer[i], outer[j], inner[j], inner[i]])
-		if _area(q) < 0.01:
+		if _area(q) < 0.01 or Geometry2D.triangulate_polygon(q).size() < 3:
 			continue
 		ci.draw_polygon(q, PackedColorArray([c_out, c_out, c_in, c_in]))
 
@@ -496,6 +496,8 @@ static func _layer(src: String) -> Dictionary:
 
 ## paint one gradient / image layer over the outline `pts` of a box `r` (pts in the same coordinates as r)
 static func _paint_layer(ci: CanvasItem, pts: PackedVector2Array, r: Rect2, src: String, size_s: String, pos_s: String, rep_s: String, alpha: float) -> void:
+	if pts.size() < 3 or Geometry2D.triangulate_polygon(pts).size() < 3:
+		return
 	var L := _layer(src)
 	var mod := Color(1, 1, 1, alpha)
 	var tile := Vector2.ZERO
@@ -1493,35 +1495,70 @@ static func _radial_geom(L: Dictionary, r: Rect2) -> Array:
 	return [centre, Vector2(maxf(rad.x, 0.001), maxf(rad.y, 0.001)), st]
 
 
-## a box whose CSS has mask-image (gradients only): its background layers composited and multiplied by the mask's
-## alpha on the CPU at quarter resolution, cached; drawn stretched over the box
+## a box whose CSS has mask-image (gradients only): each background layer drawn as one triangle grid over the box
+## whose vertex alpha carries the mask (smooth radial / linear masks); smooth gradients are evaluated per vertex,
+## tiled ones (the dot screens) are a repeated tile texture
+const _MG := Vector2i(48, 28)
+
+
 static func masked_box(ci: CanvasItem, r: Rect2, s: Dictionary, alpha: float) -> void:
-	var key := "mask|%s|%s|%s|%.1f|%.1f" % [s.get("backgroundImage", ""), s.get("backgroundSize", ""), s.get("maskImage", ""), r.size.x, r.size.y]
-	if not _img.has(key):
-		var k := 0.25
-		var w := maxi(2, int(r.size.x * k))
-		var h := maxi(2, int(r.size.y * k))
-		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var gkey := "mgrid|%.1f|%.1f|%s" % [r.size.x, r.size.y, s.get("maskImage", "")]
+	if not _img.has(gkey):
+		var pts := PackedVector2Array()
+		var m := PackedFloat32Array()
 		var rr := Rect2(Vector2.ZERO, r.size)
-		var layers := split_top(s.get("backgroundImage", ""))
-		var sizes := split_top(s.get("backgroundSize", "auto"))
-		var masks := split_top(s.get("maskImage", ""))
-		var bc := color(s.get("backgroundColor", "transparent"))
-		for y in h:
-			for x in w:
-				var p := Vector2((x + 0.5) / k, (y + 0.5) / k)
-				var c := bc
-				for i in range(layers.size() - 1, -1, -1):
-					var sz: String = sizes[i % sizes.size()] if not sizes.is_empty() else "auto"
-					var tile := Vector2.ZERO if (sz == "auto" or sz == "auto auto") else pair(sz, r.size.x, r.size.y)
-					var top := layer_at(_layer(layers[i]), rr, p, tile)
-					var oa := top.a + c.a * (1.0 - top.a)
-					if oa > 0.0001:
-						c = Color((top.r * top.a + c.r * c.a * (1.0 - top.a)) / oa, (top.g * top.a + c.g * c.a * (1.0 - top.a)) / oa, (top.b * top.a + c.b * c.a * (1.0 - top.a)) / oa, oa)
-				var m := 1.0
-				for mk: String in masks:
-					m *= layer_at(_layer(mk), rr, p).a
-				c.a *= m
-				img.set_pixel(x, y, c)
-		_img[key] = ImageTexture.create_from_image(img)
-	ci.draw_texture_rect(_img[key], r, false, Color(1, 1, 1, alpha))
+		for y in _MG.y + 1:
+			for x in _MG.x + 1:
+				var p := Vector2(r.size.x * x / _MG.x, r.size.y * y / _MG.y)
+				pts.append(p)
+				var mv := 1.0
+				for mk: String in split_top(s.get("maskImage", "")):
+					mv *= layer_at(_layer(mk), rr, p).a
+				m.append(mv)
+		var idx := PackedInt32Array()
+		for y in _MG.y:
+			for x in _MG.x:
+				var i0 := y * (_MG.x + 1) + x
+				idx.append_array([i0, i0 + 1, i0 + _MG.x + 2, i0, i0 + _MG.x + 2, i0 + _MG.x + 1])
+		_img[gkey] = [pts, m, idx]
+	var g: Array = _img[gkey]
+	var pts0: PackedVector2Array = g[0]
+	var mask: PackedFloat32Array = g[1]
+	var idx0: PackedInt32Array = g[2]
+	var pts2 := PackedVector2Array()
+	for p in pts0:
+		pts2.append(p + r.position)
+	var layers := split_top(s.get("backgroundImage", ""))
+	var sizes := split_top(s.get("backgroundSize", "auto"))
+	var rr2 := Rect2(Vector2.ZERO, r.size)
+	var rid := ci.get_canvas_item()
+	for i in range(layers.size() - 1, -1, -1):
+		var L := _layer(layers[i])
+		var sz: String = sizes[i % sizes.size()] if not sizes.is_empty() else "auto"
+		var tile := Vector2.ZERO if (sz == "auto" or sz == "auto auto") else pair(sz, r.size.x, r.size.y)
+		var cols := PackedColorArray()
+		var uvs := PackedVector2Array()
+		var tex: Texture2D = null
+		if tile != Vector2.ZERO:
+			var tk := "mtile|%s|%s|%.2f" % [layers[i], sz, dpr]
+			if not _img.has(tk):
+				var tw := maxi(1, roundi(tile.x * dpr))
+				var th := maxi(1, roundi(tile.y * dpr))
+				var img := Image.create(tw, th, false, Image.FORMAT_RGBA8)
+				for y in th:
+					for x in tw:
+						img.set_pixel(x, y, layer_at(L, Rect2(Vector2.ZERO, tile), Vector2((x + 0.5) / dpr, (y + 0.5) / dpr), tile))
+				var ct := CanvasTexture.new()
+				ct.diffuse_texture = ImageTexture.create_from_image(img)
+				ct.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+				_img[tk] = ct
+			tex = _img[tk]
+			for k in pts0.size():
+				cols.append(Color(1, 1, 1, mask[k] * alpha))
+				uvs.append(pts0[k] / tile)
+		else:
+			for k in pts0.size():
+				var c := layer_at(L, rr2, pts0[k])
+				c.a *= mask[k] * alpha
+				cols.append(c)
+		RenderingServer.canvas_item_add_triangle_array(rid, idx0, pts2, cols, uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid() if tex != null else RID())

@@ -15,10 +15,10 @@ const VIEWS := [
 	["village", -29.0, -1.6, 66.0, 0.55, -0.05, "the village square from the main road"],
 	["fields", 14.1, -1.65, 140.4, -1.45, -0.1, "wheat, hedgerows, the ploughed field"],
 	["stream", -8.0, -1.6, 136.0, 0.55, -0.06, "the stream and the main road bridge"],
-	["windmills", -104.0, -1.6, 52.0, 0.29, 0.12, "the windmill ridge from the west road"],
+	["windmills", -92.0, -1.6, 12.0, 0.8, 0.1, "the windmill ridge from the west road"],
 	["factory", -4.0, -1.6, -50.0, 0.1, 0.06, "the factory yard from the gate"],
-	["relay", 84.0, -1.6, 22.0, -1.04, 0.0, "the relay camp on the east ridge"],
-	["evac", -62.0, -1.7, 114.0, 2.31, -0.08, "the evac field"],
+	["relay", 87.0, -1.6, 21.0, -1.0, -0.02, "the relay camp on the east ridge"],
+	["evac", -87.9, -1.7, 123.1, -2.11, -0.12, "the evac field"],
 	["border", -150.0, -1.6, 70.0, 1.9, 0.04, "the west woods: wooded hills, the far mountains, no wall"],
 	["border_n", 20.0, -1.6, -150.0, 0.2, 0.05, "north edge behind the factory"],
 ]
@@ -40,6 +40,7 @@ func _ready() -> void:
 	var use_post := true
 	var cams: Array = []
 	var boxes := false
+	var check := false
 	var time := 0.0
 	for a in args:
 		if a.begins_with("--out="):
@@ -56,6 +57,8 @@ func _ready() -> void:
 			perf = true
 		elif a == "--nopost":
 			use_post = false
+		elif a == "--check":
+			check = true
 		elif a == "--boxes":
 			boxes = true
 		elif a.begins_with("--frames="):
@@ -90,6 +93,10 @@ func _ready() -> void:
 	add_child(fw)
 	fw.build(true)
 	print("farmlands_bench: built ", JSON.stringify(fw.report))
+	if check:
+		await _check()
+		get_tree().quit()
+		return
 	fw.begin_look(post, fw.player_start["pos"])
 	print("farmlands_bench: look ", JSON.stringify(fw.look.report), " total ", Time.get_ticks_msec() - t0, " ms")
 	cam.environment = InkLook.make_environment(fw.look.clear_color())
@@ -109,9 +116,16 @@ func _ready() -> void:
 	for j: Dictionary in jobs:
 		var c: Array = j["cam"]
 		var y: float = c[1]
+		var px: float = c[0]
+		var pz: float = c[2]
 		if y < 0.0:
-			y = fw.floor_at(c[0], c[2]) - y
-		cam.position = Vector3(c[0], y, c[2])
+			# a named view stands where a player could: the first spot near the asked one with 14 m clear ahead
+			var eye := -y
+			var p2 := _clear_eye(px, pz, eye, c[3], c[4])
+			px = p2.x
+			pz = p2.y
+			y = fw.floor_at(px, pz) + eye
+		cam.position = Vector3(px, y, pz)
 		cam.rotation = Vector3(c[4], c[3], 0.0)
 		var feet := cam.position - Vector3(0, ZoneWorld.EYE, 0)
 		for i in frames:
@@ -132,6 +146,97 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## the enemy contract: the box world (what EnemyWorld reads) against Godot physics (what bullets and the player
+## meet) and against the drawn ground; garrison posts free and on the map. Headless:
+##   tools/gd.sh run res://scenes/bench/farmlands_bench.tscn -- --check
+func _check() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var W := fw.box_world
+	var space := get_world_3d().direct_space_state
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var n := 400
+	var agree := 0
+	var both_miss := 0
+	var worst := 0.0
+	var fails: Array = []
+	for i in n:
+		var A: Dictionary = fw.fight_areas[rng.randi() % fw.fight_areas.size()]
+		var ox := float(A["ox"]) + rng.randf() * float(A["w"])
+		var oz := float(A["oz"]) + rng.randf() * float(A["h"])
+		var oy := fw.height_at(ox, oz) + rng.randf_range(0.6, 2.0)
+		var a := rng.randf() * TAU
+		var d := Vector3(sin(a), rng.randf_range(-0.12, 0.05), cos(a)).normalized()
+		var L := 60.0
+		var hit_bw := W.ray(ox, oy, oz, d.x, d.y, d.z, L)
+		var t_bw := W.hit_t if hit_bw else INF
+		var q := PhysicsRayQueryParameters3D.create(Vector3(ox, oy, oz), Vector3(ox, oy, oz) + d * L, 2)
+		var r := space.intersect_ray(q)
+		var t_ph := (r["position"] as Vector3).distance_to(Vector3(ox, oy, oz)) if not r.is_empty() else INF
+		if not hit_bw and r.is_empty():
+			both_miss += 1
+			agree += 1
+		elif hit_bw and not r.is_empty() and absf(t_bw - t_ph) < 0.6:
+			agree += 1
+			worst = maxf(worst, absf(t_bw - t_ph))
+		else:
+			fails.append([snappedf(ox, 0.1), snappedf(oy, 0.1), snappedf(oz, 0.1), snappedf(a, 0.01), t_bw, t_ph])
+	print("farmlands_bench: CHECK rays box world vs physics: ", agree, " / ", n, " agree (", both_miss, " both clear), worst gap ", snappedf(worst, 0.01), " m")
+	for f in fails.slice(0, 8):
+		print("farmlands_bench: CHECK ray mismatch ", f)
+	# floor_at against the drawn ground (bilinear field vs the mesh's triangles: both on the same 1 m corners)
+	var dmax := 0.0
+	var nchk := 0
+	for i in 2000:
+		var x := rng.randf_range(-180.0, 180.0)
+		var z := rng.randf_range(-180.0, 200.0)
+		var q2 := PhysicsRayQueryParameters3D.create(Vector3(x, 300, z), Vector3(x, -10, z), 1)
+		var r2 := space.intersect_ray(q2)
+		if not r2.is_empty() and (r2["collider"] as Node).name == "Ground":
+			dmax = maxf(dmax, absf(float((r2["position"] as Vector3).y) - W.ground_at(x, z)))
+			nchk += 1
+	print("farmlands_bench: CHECK ground_at vs the physics height map at ", nchk, " open points: worst ", snappedf(dmax, 0.001), " m")
+	var bad := 0
+	for g: Dictionary in fw.garrisons:
+		var out := PackedInt32Array()
+		W.query(float(g["x"]) - 0.5, float(g["z"]) - 0.5, float(g["x"]) + 0.5, float(g["z"]) + 0.5, out)
+		for id in out:
+			if W.no_ray[id] == 0 and float(g["x"]) > W.bx0[id] and float(g["x"]) < W.bx1[id] and float(g["z"]) > W.bz0[id] and float(g["z"]) < W.bz1[id] and W.by0[id] < fw.height_at(g["x"], g["z"]) + 1.8:
+				bad += 1
+				print("farmlands_bench: CHECK garrison inside a box ", g)
+				break
+	var types := {}
+	for g: Dictionary in fw.garrisons:
+		types[g["type"]] = int(types.get(g["type"], 0)) + 1
+	print("farmlands_bench: CHECK garrisons ", fw.garrisons.size(), " (", bad, " inside boxes) ", JSON.stringify(types), " areas ", fw.fight_areas.size())
+
+
+func _clear_eye(x: float, z: float, eye: float, yaw: float, pitch: float) -> Vector2:
+	var W := fw.box_world
+	var d := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+	for r in range(0, 24, 2):
+		for k in (1 if r == 0 else 8):
+			var a := TAU * k / 8.0
+			var px := x + cos(a) * r
+			var pz := z + sin(a) * r
+			var py := fw.floor_at(px, pz) + eye
+			var out := PackedInt32Array()
+			W.query(px - 1.0, pz - 1.0, px + 1.0, pz + 1.0, out)
+			var inside := false
+			for id in out:
+				if W.no_ray[id] == 0 and px > W.bx0[id] - 0.8 and px < W.bx1[id] + 0.8 and pz > W.bz0[id] - 0.8 and pz < W.bz1[id] + 0.8 and W.by1[id] > py - eye:
+					inside = true
+			if inside:
+				continue
+			if W.ray(px, py, pz, d.x, d.y, d.z, 14.0) and W.hit_box >= 0:
+				continue
+			if r > 0:
+				print("farmlands_bench: view moved %d m to (%.1f, %.1f) for a clear sight line" % [r, px, pz])
+			return Vector2(px, pz)
+	return Vector2(x, z)
+
+
 ## Godot's monitors at the current view, averaged over a few frames (software rendering here: frame times are of
 ## this machine, draw calls / primitives / objects are what a GPU would get)
 func _measure(name: String, feet: Vector3) -> Dictionary:
@@ -147,7 +252,47 @@ func _measure(name: String, feet: Vector3) -> Dictionary:
 		acc["draw_calls"] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		acc["primitives"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		acc["objects"] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
-	return {"view": name, "draw_calls": acc["draw_calls"] / n, "primitives": acc["primitives"] / n, "objects": acc["objects"] / n,
+	# what the frame holds, by kind (frustum + visibility range test on every mesh of the level)
+	var planes := cam.get_frustum()
+	var by := {}
+	var stack: Array[Node] = [fw.level_root]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for c in nd.get_children():
+			stack.append(c)
+		var gi := nd as GeometryInstance3D
+		if gi == null or not gi.is_visible_in_tree():
+			continue
+		var bb := gi.global_transform * gi.get_aabb()
+		var inside := true
+		for pl: Plane in planes:
+			var pv := bb.get_support(-pl.normal)
+			if pl.is_point_over(pv):
+				inside = false
+				break
+		if not inside:
+			continue
+		var dc := cam.global_position.distance_to(bb.get_center())
+		if (gi.visibility_range_end > 0.0 and dc > gi.visibility_range_end) or dc < gi.visibility_range_begin:
+			continue
+		var tris := 0
+		if gi is MeshInstance3D:
+			var m := (gi as MeshInstance3D).mesh
+			if m is ArrayMesh:
+				tris = (m as ArrayMesh).surface_get_array_index_len(0) / 3
+		elif gi is MultiMeshInstance3D:
+			var mm := (gi as MultiMeshInstance3D).multimesh
+			tris = mm.instance_count * (mm.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+		var k := String(gi.name).split("_")[0]
+		if gi is MultiMeshInstance3D:
+			k = String(gi.name).rsplit("_", true, 2)[0]
+		by[k] = int(by.get(k, 0)) + tris
+	var ks := by.keys()
+	ks.sort_custom(func(a: String, b: String) -> bool: return int(by[a]) > int(by[b]))
+	var top := {}
+	for i in mini(10, ks.size()):
+		top[ks[i]] = by[ks[i]]
+	return {"view": name, "breakdown": top, "draw_calls": acc["draw_calls"] / n, "primitives": acc["primitives"] / n, "objects": acc["objects"] / n,
 		"update_ms": t_cpu / n / 1000.0, "frame_ms_software": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		"video_mem_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0}
 

@@ -7,6 +7,9 @@ extends RefCounted
 ## Deterministic: every random choice comes from seeded generators.
 
 const R90 := PI / 2.0
+## the light stand-in of a wood tree beyond 190 m (the kit's own backdrop trees)
+const FAR_TREE := {"frontier:Grove_A": "frontier:Backdrop_Fir", "frontier:Grove_B": "frontier:Backdrop_Fir", "frontier:Pine_A": "frontier:Backdrop_PineLow",
+	"frontier:Pine_B": "frontier:Backdrop_Pine", "frontier:Pine_C": "frontier:Backdrop_Pine"}
 
 var fw: FarmlandsWorld
 var kit: FarmKit
@@ -62,12 +65,22 @@ func run(names: Array, a: Vector2, b: Vector2, step: float, opts := {}) -> void:
 		if T.stream_dist(p.x, p.y) < FarmPlan.STREAM_HALF + 1.2:
 			continue
 		var nm: String = names[(k + int(opts.get("seed", 0))) % names.size()]
-		put(nm, p.x, p.y, yaw + (PI if opts.get("flip", false) and rng.randf() < 0.5 else 0.0), opts)
+		var o := opts
+		if nm.begins_with("farm:Hedge_"):
+			o = opts.duplicate()
+			o["lod"] = [nm + "_far", 120.0]
+		put(nm, p.x, p.y, yaw + (PI if opts.get("flip", false) and rng.randf() < 0.5 else 0.0), o)
 
+
+## places nothing may stand on: the helipad, the middle of the square, the drop point
+const KEEP_CLEAR := [[-78.0, 128.0, 9.5], [-45.0, 45.0, 7.0], [0.0, 165.0, 4.0]]
 
 func clear(x: float, z: float, r: float, roads := 3.0) -> bool:
 	if T.road_dist(x, z) < roads + r or T.stream_dist(x, z) < FarmPlan.STREAM_HALF + 1.0 + r:
 		return false
+	for k: Array in KEEP_CLEAR:
+		if Vector2(x - float(k[0]), z - float(k[1])).length() < float(k[2]) + r:
+			return false
 	var out := PackedInt32Array()
 	fw.box_world.query(x - r, z - r, x + r, z + r, out)
 	for id in out:
@@ -222,7 +235,10 @@ func _fields() -> void:
 					while u < hx - 1.6 - 3.9:
 						var p: Vector2 = to_w.call(u, v)
 						if T.field_at(p.x, p.y) == fi and T.road_dist(p.x, p.y) > 5.0:
-							put(piece, p.x, p.y, row_yaw + (PI if rng.randf() < 0.5 else 0.0), {"kind": "none", "fit": "centre", "dy": -0.05, "shade": 0.0})
+							var po := {"kind": "none", "fit": "centre", "dy": -0.05, "shade": 0.0}
+							if crop == "wheat":
+								po["lod"] = ["farm:WheatRow_far", 110.0]
+							put(piece, p.x, p.y, row_yaw + (PI if rng.randf() < 0.5 else 0.0), po)
 						u += 8.0
 					v += gap
 			"cabbage":
@@ -335,27 +351,48 @@ func _relay() -> void:
 	put("frontier:RadioMast", C.x + 10.0, C.y + 6.0, 0.0, {"kind": "cover"})
 	put("frontier:Relay", C.x - 2.0, C.y + 3.0, R90)
 	put("stronghold:Generator", C.x + 1.0, C.y + 8.0, 0.0)
-	put("frontier:Tent", C.x - 12.0, C.y + 6.0, 0.4, {"kind": "wall"})
+	put("frontier:Tent", C.x + 13.0, C.y + 9.0, face(C.x + 13, C.y + 9, C.x, C.y), {"kind": "wall"})
 	put("frontier:SupplyTent", C.x + 14.0, C.y - 10.0, -1.1, {"kind": "wall"})
 	put("stronghold:CamoNet", C.x - 2.0, C.y - 14.0, 0.2)
 	put("stronghold:Pillbox", C.x - 18.0, C.y - 6.0, face(C.x - 18, C.y - 6, C.x - 60, C.y), {"kind": "wall"})
 	# sandbag ring with openings toward the road and the back
-	var n := 36
-	for k in n:
-		var a := TAU * k / n
-		var p := C + Vector2(cos(a), sin(a)) * 21.0
-		if absf(wrapf(a - PI * 0.82, -PI, PI)) < 0.3 or absf(wrapf(a - 0.1, -PI, PI)) < 0.22:
-			continue
-		put(["stronghold:Sandbags_A", "stronghold:Sandbags_B"][k % 2], p.x, p.y, -a + R90 * 0.0 - R90, {"kind": "cover", "shade": 0.25})
+	_ring(C, 21.0, [[PI * 0.82, 0.3], [0.1, 0.22], [-1.6, 0.12]])
 	for b: Array in [[C.x - 24.0, C.y + 10.0], [C.x - 25.0, C.y + 3.0], [C.x + 20.0, C.y + 14.0], [C.x - 6.0, C.y + 18.0]]:
 		put("stronghold:Jersey", b[0], b[1], rng.randf() * 0.6 - 0.3 + R90)
 	for b: Array in [[C.x - 30.0, C.y - 4.0], [C.x - 31.0, C.y + 14.0], [C.x - 28.0, C.y - 18.0]]:
 		put("stronghold:Hedgehog", b[0], b[1], rng.randf() * TAU)
 	for b: Array in [[C.x + 6.0, C.y + 12.0], [C.x - 8.0, C.y + 1.0], [C.x + 12.0, C.y - 2.0], [C.x - 14.0, C.y - 12.0], [C.x + 3.0, C.y - 16.0]]:
 		put(["stronghold:Crate_A", "stronghold:Crate_B", "stronghold:AmmoCans", "stronghold:Drums", "stronghold:Stack"][rng.randi() % 5], b[0], b[1], rng.randf() * TAU)
-	put("stronghold:Flood", C.x - 15.0, C.y + 15.0, 0.6, {"kind": "prop"})
+	put("stronghold:Flood", C.x - 16.0, C.y - 12.0, 0.6, {"kind": "prop"})
+	# the camp's working parts: MG nests at the openings, the planning table under the net, radio racks, ammo
+	put("stronghold:Emplacement", C.x - 23.0, C.y + 12.0, face(C.x - 23, C.y + 12, C.x - 60, C.y + 30), {"kind": "cover"})
+	put("stronghold:Emplacement", C.x + 22.0, C.y + 3.0, face(C.x + 22, C.y + 3, C.x + 60, C.y), {"kind": "cover"})
+	put("stronghold:Landmark_Table", C.x - 2.0, C.y - 13.0, 0.2, {"kind": "cover"})
+	put("stronghold:RadioRack", C.x - 4.0, C.y + 4.0, R90)
+	put("stronghold:RadioRack", C.x - 4.0, C.y + 5.0, R90)
+	put("stronghold:AmmoRack_A", C.x + 9.0, C.y + 15.0, PI)
+	put("stronghold:Bastion", C.x + 12.0, C.y - 18.0, face(C.x + 12, C.y - 18, C.x, C.y), {"kind": "wall"})
+	put("stronghold:Jeep", C.x - 30.0, C.y + 22.0, 2.4, {"kind": "cover"})
+	put("stronghold:Landmark_Truck", C.x + 30.0, C.y + 20.0, 0.9, {"kind": "wall"})
 	put("stronghold:Flood", C.x + 16.0, C.y - 16.0, 2.4, {"kind": "prop"})
 	put("stronghold:Flagpole", C.x + 18.0, C.y + 4.0, 0.0, {"kind": "prop"})
+
+
+## a ring of sandbag stretches (1 m pieces end to end) round c, with openings [angle, half width]
+func _ring(c: Vector2, r: float, gaps: Array) -> void:
+	var n := int(TAU * r / 1.0)
+	for k in n:
+		var a := TAU * (k + 0.5) / n
+		var skip := false
+		for g: Array in gaps:
+			if absf(wrapf(a - float(g[0]), -PI, PI)) < float(g[1]):
+				skip = true
+		if skip:
+			continue
+		var p0 := c + Vector2(cos(TAU * k / n), sin(TAU * k / n)) * r
+		var p1 := c + Vector2(cos(TAU * (k + 1) / n), sin(TAU * (k + 1) / n)) * r
+		var p := (p0 + p1) * 0.5
+		put(["stronghold:Sandbags_A", "stronghold:Sandbags_B"][k % 2], p.x, p.y, along(p0, p1), {"kind": "cover", "shade": 0.25})
 
 
 # the robot factory: the main hall (turbine-hall blocks of the power-station kit), the office block, the 85 m stack
@@ -473,19 +510,13 @@ func _halden() -> void:
 # supply stacks, the truck and the jeep that brought them
 func _evac() -> void:
 	var E := Vector2(FarmPlan.EVAC.x, FarmPlan.EVAC.z)
-	put("stronghold:Landmark_Helipad", E.x, E.y, 0.3, {"kind": "none", "fit": "centre", "dy": 0.02, "shade": 0.0})
+	put("stronghold:Landmark_Helipad", E.x, E.y, 0.3, {"kind": "none", "fit": "max", "dy": 0.02, "shade": 0.0})
 	put("stronghold:Windsock", E.x + 12.0, E.y - 9.0, 0.8, {"kind": "prop"})
-	put("stronghold:Flood", E.x - 10.0, E.y - 10.0, face(E.x - 10, E.y - 10, E.x, E.y), {"kind": "prop"})
-	put("stronghold:Flood", E.x + 11.0, E.y + 9.0, face(E.x + 11, E.y + 9, E.x, E.y), {"kind": "prop"})
-	put("stronghold:Flood", E.x - 11.0, E.y + 10.0, face(E.x - 11, E.y + 10, E.x, E.y), {"kind": "prop"})
+	for a: float in [2.4, 4.0, 5.6]:
+		var fp := E + Vector2(cos(a), sin(a)) * 13.5
+		put("stronghold:Flood", fp.x, fp.y, face(fp.x, fp.y, E.x, E.y), {"kind": "prop"})
 	# sandbag horseshoe open toward the track
-	var n := 30
-	for k in n:
-		var a := TAU * k / n
-		if absf(wrapf(a - 0.6, -PI, PI)) < 0.55:
-			continue
-		var p := E + Vector2(cos(a), sin(a)) * 15.5
-		put(["stronghold:Sandbags_A", "stronghold:Sandbags_B"][k % 2], p.x, p.y, -a - R90, {"kind": "cover", "shade": 0.25})
+	_ring(E, 15.5, [[0.6, 0.55], [PI + 0.4, 0.12]])
 	put("frontier:SupplyTent", E.x - 22.0, E.y + 2.0, R90 + 0.2, {"kind": "wall"})
 	put("frontier:Tent", E.x - 20.0, E.y - 12.0, 0.6, {"kind": "wall"})
 	put("stronghold:CamoNet", E.x - 6.0, E.y + 21.0, 0.3)
@@ -636,7 +667,10 @@ func _woods() -> void:
 			if rng.randf() < dens and T.road_dist(jx, jz) > 6.0 and T.stream_dist(jx, jz) > 5.0:
 				var nm: String = near_trees[rng.randi() % near_trees.size()]
 				var inside := od < 16.0
-				put(nm, jx, jz, rng.randf() * TAU, {"kind": "cover" if inside else "none", "multi": true, "fit": "centre", "dy": -0.2, "s": rng.randf_range(0.9, 1.25), "shade": 0.3 if inside else 0.0})
+				var to := {"kind": "cover" if inside else "none", "multi": true, "fit": "centre", "dy": -0.2, "s": rng.randf_range(0.9, 1.25), "shade": 0.3 if inside else 0.0}
+				if FAR_TREE.has(nm):
+					to["lod"] = [FAR_TREE[nm], 190.0]
+				put(nm, jx, jz, rng.randf() * TAU, to)
 				count += 1
 			z += 6.5
 		x += 6.5
@@ -739,13 +773,13 @@ func _meadow() -> void:
 			var jz := z + rng.randf_range(-1.1, 1.1)
 			var od := FarmTerrain.outside(jx, jz)
 			if od > 40.0 or T.road_dist(jx, jz) < 4.5 or T.field_at(jx, jz) >= 0 or T.stream_dist(jx, jz) < FarmPlan.STREAM_HALF + 1.0:
-				z += 2.4
+				z += 2.0
 				continue
 			if Vector2(jx - FarmPlan.VILLAGE.x, jz - FarmPlan.VILLAGE.z).length() < 17.0 or (absf(jx - FarmPlan.FACTORY.x) < 50.0 and absf(jz - FarmPlan.FACTORY.z) < 46.0):
-				z += 2.4
+				z += 2.0
 				continue
 			if Vector2(jx - FarmPlan.EVAC.x, jz - FarmPlan.EVAC.z).length() < 9.0:
-				z += 2.4
+				z += 2.0
 				continue
 			var nz := T._n2.get_noise_2d(jx * 1.4, jz * 1.4)
 			var nz2 := T._n3.get_noise_2d(jx + 300.0, jz - 170.0)
@@ -755,15 +789,15 @@ func _meadow() -> void:
 				pick = ["windfarm:Flowers_A", "windfarm:Flowers_B"][rng.randi() % 2]
 			elif nz2 > 0.55 and h < 0.4:
 				pick = "windfarm:Bracken"
-			elif h < 0.42:
+			elif h < 0.62:
 				pick = ["windfarm:Sward_A", "windfarm:Sward_B", "windfarm:Sward_A"][rng.randi() % 3]
-			elif h < 0.47:
+			elif h < 0.68:
 				pick = ["windfarm:Tussock_A", "windfarm:Tussock_B"][rng.randi() % 2]
 			if pick != "":
-				put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.04, "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.95, 1.35), "block": 40.0, "range": 120.0})
+				put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.04, "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.95, 1.35), "block": 40.0, "range": 85.0})
 				n += 1
-			z += 2.4
-		x += 2.4
+			z += 2.0
+		x += 2.0
 	report["meadow"] = n
 
 
@@ -776,7 +810,7 @@ func _garrisons() -> void:
 		[3, "soldier", -118.0, -30.0], [3, "rocketeer", -128.0, -60.0], [3, "drone", -134.0, 10.0], [3, "hawk", -112.0, -76.0], [3, "gunner", -144.0, -40.0],
 		[4, "soldier", 100.0, 4.0], [4, "grenadier", 112.0, 16.0], [4, "gunner", 96.0, -10.0], [4, "drone", 120.0, 0.0], [4, "soldier", 86.0, 20.0],
 		[5, "mech", 0.0, -100.0], [5, "rocketeer", -20.0, -80.0], [5, "rocketeer", 28.0, -76.0], [5, "soldier", -8.0, -64.0], [5, "soldier", 12.0, -70.0],
-		[5, "gunner", -36.0, -100.0], [5, "bomber", 34.0, -110.0], [5, "blader", -16.0, -118.0], [5, "jet", 0.0, -130.0], [5, "grenadier", 40.0, -90.0],
+		[5, "gunner", -36.0, -100.0], [5, "bomber", 30.0, -78.0], [5, "blader", -40.0, -82.0], [5, "jet", 2.0, -158.0], [5, "grenadier", 40.0, -90.0],
 		[6, "crawler", -86.0, 116.0], [6, "drone", -70.0, 140.0], [6, "soldier", -94.0, 136.0],
 	]
 	for g: Array in G:

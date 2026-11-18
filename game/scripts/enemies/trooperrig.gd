@@ -46,7 +46,9 @@ class Clip:
 	var anim: Animation
 	var duration := 0.0
 	var rot_bones := PackedInt32Array()
-	var rot_tracks := PackedInt32Array()
+	var rot_tracks := PackedInt32Array()       # -1: a track Godot's importer dropped (constant at the rest pose)
+	var rot_static := PackedByteArray()        # 1: every key equal (three.js samples it bit-exact: slerpFlat of equal keys)
+	var rot_const := PackedFloat64Array()      # x, y, z, w of that constant key
 	var pos_bones := PackedInt32Array()
 	var pos_tracks := PackedInt32Array()
 
@@ -107,11 +109,15 @@ class Rig:
 	var mat_key := ""
 	# pose buffers
 	var q: Array[Quaternion] = []
-	var acc_w := PackedFloat32Array()
+	var acc := PackedFloat64Array()     # this frame's mixed value per bone, x y z w (PropertyMixer accu buffer, float64)
+	var last := PackedFloat64Array()    # last frame's (the other accu buffer)
+	var acc_w := PackedFloat64Array()
 	var hip_p := Vector3.ZERO
 	var hip_w := 0.0
 	var xf := Transform3D.IDENTITY     # the root's world transform
-	var gp: Array[Transform3D] = []    # every bone's pose in skeleton space, worked out by _write_pose (see _globals)
+	var gp: Array[Transform3D] = []    # bone poses in skeleton space this frame, worked out on demand (_gp)
+	var gp_stamp := PackedInt32Array()
+	var gp_frame := 0
 
 var ai: EnemyAI
 var live := {}
@@ -128,7 +134,8 @@ var _mats := {}
 var _rest_q: Array[Quaternion] = []
 var _rest_p: Array[Vector3] = []
 var _rest_s: Array[Vector3] = []
-var _order := PackedInt32Array()      # bones, parents first
+var _order := PackedInt32Array()
+var _noisy := {}                      # bones whose tracks Godot dropped (written every frame, see _part)      # bones, parents first
 var _parent := PackedInt32Array()
 var _anim_bones := PackedInt32Array()
 var _hip := -1
@@ -162,8 +169,31 @@ func _part(an: Animation, upper: int, nm: String, sk: Skeleton3D, re: RegEx) -> 
 		match an.track_get_type(t):
 			Animation.TYPE_ROTATION_3D:
 				c.rot_bones.append(bi); c.rot_tracks.append(t)
+				var k0: Quaternion = an.track_get_key_value(t, 0)
+				var st := 1
+				for kk in range(1, an.track_get_key_count(t)):
+					if an.track_get_key_value(t, kk) != k0:
+						st = 0
+						break
+				c.rot_static.append(st)
+				c.rot_const.append_array(PackedFloat64Array([k0.x, k0.y, k0.z, k0.w]))
 			Animation.TYPE_POSITION_3D:
 				c.pos_bones.append(bi); c.pos_tracks.append(t)
+	# bones of the rig (DEF-*) the clip has no track for: Godot's importer drops a track that holds the rest pose all
+	# through (DEF-spine.001 in every clip); three.js still has it, so the bone is bound and mixed like the others
+	var have := {}
+	for b in c.rot_bones:
+		have[b] = true
+	for bi in sk.get_bone_count():
+		var bn := sk.get_bone_name(bi)
+		if have.has(bi) or not bn.begins_with("DEF-"):
+			continue
+		var is_up := re.search(_clean(bn)) != null
+		if upper >= 0 and is_up != (upper == 1):
+			continue
+		var rq := sk.get_bone_rest(bi).basis.get_rotation_quaternion()
+		c.rot_bones.append(bi); c.rot_tracks.append(-1); c.rot_static.append(2)   # 2: held, but never "unchanged"
+		c.rot_const.append_array(PackedFloat64Array([rq.x, rq.y, rq.z, rq.w]))
 	return c
 
 
@@ -227,8 +257,15 @@ func init_rig() -> void:
 	if clips["death"] != null:
 		for b in (clips["death"] as Clip).rot_bones:
 			animated[b] = true
+	# the bones three.js' mixer binds (every DEF- bone; see _part for the ones Godot dropped the tracks of)
 	for b: int in animated:
 		_anim_bones.append(b)
+	for grp: String in ["low", "up", "one"]:
+		for k: String in clips[grp]:
+			var cc: Clip = clips[grp][k]
+			for i in cc.rot_bones.size():
+				if cc.rot_static[i] == 2:
+					_noisy[cc.rot_bones[i]] = true
 	_hip = sk.find_bone("DEF-hips")
 	_pal = InkLook.palette("troopers")
 	_mtex = []
@@ -287,9 +324,10 @@ func _make_rig() -> Rig:
 	R.thigh = PackedInt32Array([sk.find_bone("DEF-thigh.L"), sk.find_bone("DEF-thigh.R")])
 	R.shin = PackedInt32Array([sk.find_bone("DEF-shin.L"), sk.find_bone("DEF-shin.R")])
 	var n := sk.get_bone_count()
-	R.q.resize(n); R.acc_w.resize(n)
+	R.q.resize(n); R.acc_w.resize(n); R.acc.resize(n * 4); R.last.resize(n * 4)
 	for i in n:
 		R.q[i] = _rest_q[i]
+	_save_original(R)
 	for k: String in LOW_KEYS:
 		if clips["low"].has(k):
 			var a := Act.new(); a.clip = clips["low"][k]; a.play(); a.set_effective_weight(0.0)
@@ -420,12 +458,12 @@ func _make_launcher(id: String) -> Node3D:
 
 
 func _bone_world(R: Rig, b: int) -> Vector3:
-	return R.xf * R.gp[b].origin
+	return R.xf * _gp(R, b).origin
 
 
 ## a bone's pose in skeleton space this frame (tests, benches)
 func bone_global(R: Rig, b: int) -> Transform3D:
-	return R.gp[b] if b < R.gp.size() else R.sk.get_bone_global_pose(b)
+	return _gp(R, b) if b < R.gp.size() else R.sk.get_bone_global_pose(b)
 
 
 # carry (hand, low and forward) <-> shoulder (stock on the right shoulder, the tube along the aim)
@@ -470,6 +508,11 @@ func _release(R: Rig) -> void:
 	R.root.visible = false; R.r = null
 	for a in R.acts:
 		a.stop()
+	# stopAllAction: every binding goes idle (restoreOriginalState: the bones back to rest); played again, it saves
+	# that state as the original and as both accu buffers
+	for i in R.q.size():
+		R.q[i] = _rest_q[i]
+	_save_original(R)
 	_restart(R)
 	if R.rl != null:
 		R.rl.visible = false; R.rl = null; R.rl_on_hand = false
@@ -522,10 +565,44 @@ func _one_shot(R: Rig, key: String, speed: float) -> void:
 
 
 ## THREE.AnimationMixer.update(dt) for one rig: advance every active action, accumulate, write the pose buffers
+## three.js Quaternion.slerpFlat(dst = src0 = acc[o..o+3], src1 = (x1, y1, z1, w1), t), float64, line for line
+static func _slerp_flat(acc: PackedFloat64Array, o: int, x1: float, y1: float, z1: float, w1: float, t: float) -> void:
+	var x0 := acc[o]; var y0 := acc[o + 1]; var z0 := acc[o + 2]; var w0 := acc[o + 3]
+	if t == 0.0:
+		return
+	if t == 1.0:
+		acc[o] = x1; acc[o + 1] = y1; acc[o + 2] = z1; acc[o + 3] = w1
+		return
+	if w0 != w1 or x0 != x1 or y0 != y1 or z0 != z1:
+		var s := 1.0 - t
+		var cs := x0 * x1 + y0 * y1 + z0 * z1 + w0 * w1
+		var dr := 1.0 if cs >= 0.0 else -1.0
+		var sqr := 1.0 - cs * cs
+		if sqr > 2.220446049250313e-16:
+			var sn := sqrt(sqr)
+			var ln := atan2(sn, cs * dr)
+			s = sin(s * ln) / sn
+			t = sin(t * ln) / sn
+		var td := t * dr
+		x0 = x0 * s + x1 * td; y0 = y0 * s + y1 * td; z0 = z0 * s + z1 * td; w0 = w0 * s + w1 * td
+		if s == 1.0 - t:
+			var f := 1.0 / sqrt(x0 * x0 + y0 * y0 + z0 * z0 + w0 * w0)
+			x0 *= f; y0 *= f; z0 *= f; w0 *= f
+	acc[o] = x0; acc[o + 1] = y0; acc[o + 2] = z0; acc[o + 3] = w0
+
+
+## saveOriginalState of every binding: both accu buffers := the original (rest) value
+func _save_original(R: Rig) -> void:
+	for b in R.q.size():
+		var rq := _rest_q[b]
+		var o := b * 4
+		R.last[o] = rq.x; R.last[o + 1] = rq.y; R.last[o + 2] = rq.z; R.last[o + 3] = rq.w
+
 func _mix(R: Rig, dt: float) -> void:
-	var n := R.acc_w.size()
+	var aw := R.acc_w      # packed arrays are shared by reference: these write straight into the rig's buffers
+	var acc := R.acc
 	for b in _anim_bones:
-		R.acc_w[b] = 0.0
+		aw[b] = 0.0
 	R.hip_w = 0.0
 	for a in R.acts:
 		if not a.active:
@@ -564,15 +641,49 @@ func _mix(R: Rig, dt: float) -> void:
 		var c := a.clip
 		var an := c.anim
 		var tt := a.time
-		for i in c.rot_bones.size():
-			var b := c.rot_bones[i]
-			var qv := an.rotation_track_interpolate(c.rot_tracks[i], tt)
-			var cw := R.acc_w[b]
-			if cw == 0.0:
-				R.q[b] = qv; R.acc_w[b] = w
+		var rb := c.rot_bones
+		var rs := c.rot_static
+		var rc := c.rot_const
+		var rt := c.rot_tracks
+		for i in rb.size():
+			var b := rb[i]
+			var x1: float; var y1: float; var z1: float; var w1: float
+			if rs[i] != 0:
+				var k4 := i * 4
+				x1 = rc[k4]; y1 = rc[k4 + 1]; z1 = rc[k4 + 2]; w1 = rc[k4 + 3]
 			else:
-				cw += w
-				R.q[b] = R.q[b].slerp(qv, w / cw).normalized(); R.acc_w[b] = cw
+				var qv := an.rotation_track_interpolate(rt[i], tt)
+				x1 = qv.x; y1 = qv.y; z1 = qv.z; w1 = qv.w
+			var cw := aw[b]
+			var o := b * 4
+			if cw == 0.0:
+				acc[o] = x1; acc[o + 1] = y1; acc[o + 2] = z1; acc[o + 3] = w1; aw[b] = w
+				continue
+			cw += w
+			aw[b] = cw
+			# Quaternion.slerpFlat(acc, acc, incoming, w / cw), inlined (see _slerp_flat)
+			var t := w / cw
+			if t == 1.0:
+				acc[o] = x1; acc[o + 1] = y1; acc[o + 2] = z1; acc[o + 3] = w1
+				continue
+			var x0 := acc[o]; var y0 := acc[o + 1]; var z0 := acc[o + 2]; var w0 := acc[o + 3]
+			if w0 == w1 and x0 == x1 and y0 == y1 and z0 == z1:
+				continue
+			var sc := 1.0 - t
+			var cs := x0 * x1 + y0 * y1 + z0 * z1 + w0 * w1
+			var dr := 1.0 if cs >= 0.0 else -1.0
+			var sqr := 1.0 - cs * cs
+			if sqr > 2.220446049250313e-16:
+				var sn := sqrt(sqr)
+				var ln := atan2(sn, cs * dr)
+				sc = sin(sc * ln) / sn
+				t = sin(t * ln) / sn
+			var td := t * dr
+			x0 = x0 * sc + x1 * td; y0 = y0 * sc + y1 * td; z0 = z0 * sc + z1 * td; w0 = w0 * sc + w1 * td
+			if sc == 1.0 - t:
+				var f := 1.0 / sqrt(x0 * x0 + y0 * y0 + z0 * z0 + w0 * w0)
+				x0 *= f; y0 *= f; z0 *= f; w0 *= f
+			acc[o] = x0; acc[o + 1] = y0; acc[o + 2] = z0; acc[o + 3] = w0
 		for i in c.pos_bones.size():
 			if c.pos_bones[i] != _hip:
 				continue
@@ -582,13 +693,20 @@ func _mix(R: Rig, dt: float) -> void:
 			else:
 				R.hip_w += w
 				R.hip_p = R.hip_p.lerp(pv, w / R.hip_w)
-	# apply: the remainder of a weight under 1 comes from the original (rest) state
+	# apply (three.js PropertyMixer.apply): the remainder of a weight under 1 comes from the original (rest) state; the
+	# bone is written only when the mixed value differs from last frame's -- else it keeps what it holds, last frame's
+	# twists (_turn_bone) included, which then turn it further. All in float64 as three.js' mixer buffer.
 	for b in _anim_bones:
 		var cw := R.acc_w[b]
-		if cw == 0.0:
-			R.q[b] = _rest_q[b]
-		elif cw < 1.0:
-			R.q[b] = R.q[b].slerp(_rest_q[b], 1.0 - cw).normalized()
+		var o := b * 4
+		if _noisy.has(b):
+			R.last[o] = NAN   # (see _part) its source track is not bit-constant: three.js rewrites it every frame
+		if cw < 1.0:
+			var rq := _rest_q[b]
+			_slerp_flat(R.acc, o, rq.x, rq.y, rq.z, rq.w, 1.0 - cw)
+		if R.acc[o] != R.last[o] or R.acc[o + 1] != R.last[o + 1] or R.acc[o + 2] != R.last[o + 2] or R.acc[o + 3] != R.last[o + 3]:
+			R.q[b] = Quaternion(R.acc[o], R.acc[o + 1], R.acc[o + 2], R.acc[o + 3])
+			R.last[o] = R.acc[o]; R.last[o + 1] = R.acc[o + 1]; R.last[o + 2] = R.acc[o + 2]; R.last[o + 3] = R.acc[o + 3]
 	if _hip >= 0:
 		if R.hip_w == 0.0:
 			R.hip_p = _rest_p[_hip]
@@ -607,17 +725,25 @@ func _write_pose(R: Rig) -> void:
 
 
 ## the bones' skeleton-space poses from this frame's pose buffers (three.js: bone.matrixWorld after the mixer and the
-## turns). Worked out here rather than read back from Skeleton3D, whose global poses are only refreshed once per frame
-## (a read after set_bone_pose_rotation in the same frame can return the previous frame's pose)
+## turns), worked out on demand (muzzle, hands, shoulder: a few chains per rig and frame) rather than read back from
+## Skeleton3D, whose global poses are refreshed only once per frame (a read after set_bone_pose_rotation in the same
+## frame can return the previous frame's pose)
 func _globals(R: Rig) -> void:
 	var n := _parent.size()
 	if R.gp.size() != n:
-		R.gp.resize(n)
-	for b in _order:
-		var pos := R.hip_p if b == _hip else _rest_p[b]
-		var loc := Transform3D(Basis(R.q[b]) * Basis.from_scale(_rest_s[b]), pos)
-		var p := _parent[b]
-		R.gp[b] = loc if p < 0 else R.gp[p] * loc
+		R.gp.resize(n); R.gp_stamp.resize(n)
+	R.gp_frame += 1
+
+
+func _gp(R: Rig, b: int) -> Transform3D:
+	if R.gp_stamp[b] == R.gp_frame:
+		return R.gp[b]
+	var pos := R.hip_p if b == _hip else _rest_p[b]
+	var loc := Transform3D(Basis(R.q[b]) * Basis.from_scale(_rest_s[b]), pos)
+	var p := _parent[b]
+	var g := loc if p < 0 else _gp(R, p) * loc
+	R.gp[b] = g; R.gp_stamp[b] = R.gp_frame
+	return g
 
 
 func _animate(R: Rig, r: EnemyRobot, dt: float) -> void:
@@ -805,7 +931,7 @@ func sync(dt: float) -> void:
 			D.xf.origin.y = D.y0 - D.sink
 		_write_pose(D)
 		if D.rl != null and D.rl_on_hand and D.b_handR >= 0:
-			D.rl.global_transform = D.xf * D.gp[D.b_handR] * D.rl_rel
+			D.rl.global_transform = D.xf * _gp(D, D.b_handR) * D.rl_rel
 		if D.t > 3.4:
 			dying.remove_at(i)
 			_release(D)
@@ -854,7 +980,7 @@ func die(r: EnemyRobot) -> bool:
 	if R.os != null:
 		R.os.fade(0.1, 1.0, 0.0)
 	if R.rl != null and R.b_handR >= 0 and R.rl.is_inside_tree():   # the launcher falls with the hand
-		R.rl_rel = (R.xf * R.gp[R.b_handR]).affine_inverse() * R.rl.global_transform
+		R.rl_rel = (R.xf * _gp(R, R.b_handR)).affine_inverse() * R.rl.global_transform
 		R.rl_on_hand = true
 	R.death.reset(); R.death.ts = 1.25; R.death.set_effective_weight(1.0); R.death.fade(0.1, 0.0, 1.0); R.death.play()
 	_set_fx(R, Vector3.ZERO)

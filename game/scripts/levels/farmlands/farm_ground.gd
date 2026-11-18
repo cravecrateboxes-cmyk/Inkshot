@@ -73,69 +73,104 @@ static func _mi(parent: Node3D, nm: String, mesh: ArrayMesh, mat: Material) -> M
 	return mi
 
 
-## the near ground: 40 m tiles of the 1 m heightfield; tiles on the field's edge get a skirt (the far ring starts there)
+## the near ground: 40 m tiles of the 1 m heightfield, each in two versions: the full 1 m grid near the camera and a
+## 4 m grid beyond LOD_RANGE (Godot visibility ranges, measured to the tile's centre). Every coarse tile and every
+## tile on the field's edge has a skirt (1.5 m down) so no crack shows where resolutions or the far ring meet.
+const LOD_RANGE := 150.0
+
 static func build_near(T: FarmTerrain, parent: Node3D) -> Dictionary:
 	var mat := ground_material()
 	var n := 40
 	var tiles := 0
 	var tris := 0
+	var tris_far := 0
 	var W := T.W
 	for tr in range(0, T.H - 1, n):
 		for tc in range(0, W - 1, n):
 			var c1 := mini(tc + n, W - 1)
 			var r1 := mini(tr + n, T.H - 1)
-			var nw := c1 - tc + 1
-			var V := PackedVector3Array()
-			var N := PackedVector3Array()
-			var C := PackedColorArray()
-			var Wt := PackedColorArray()
-			var I := PackedInt32Array()
-			for r in range(tr, r1 + 1):
-				for c in range(tc, c1 + 1):
-					var i := r * W + c
-					V.append(Vector3(T.ox + c, T.hf[i], T.oz + r))
-					var hx := T.hf[mini(i + 1, r * W + W - 1)] - T.hf[maxi(i - 1, r * W)]
-					var hz := T.hf[mini(i + W, (T.H - 1) * W + c)] - T.hf[maxi(i - W, c)]
-					N.append(Vector3(-hx * 0.5, 1.0, -hz * 0.5).normalized())
-					C.append(T.col[i])
-					Wt.append(T.wts[i])
-			for r in r1 - tr:
-				for c in c1 - tc:
-					var a := r * nw + c
-					var b := a + 1
-					var d := a + nw
-					var e := d + 1
-					if (r + c + tr + tc) % 2 == 0:
-						I.append_array(PackedInt32Array([a, b, e, a, e, d]))
-					else:
-						I.append_array(PackedInt32Array([a, b, d, b, e, d]))
-			# skirts on the outer edges
-			var edges := []
-			if tr == 0:
-				edges.append([0, 1, 0])
-			if r1 == T.H - 1:
-				edges.append([0, 1, r1 - tr])
-			if tc == 0:
-				edges.append([1, 0, 0])
-			if c1 == W - 1:
-				edges.append([1, 0, c1 - tc])
-			for E: Array in edges:
-				var cnt := (c1 - tc) if int(E[0]) == 0 else (r1 - tr)
-				var base := V.size()
-				for k in cnt + 1:
-					var src := (int(E[2]) * nw + k) if int(E[0]) == 0 else (k * nw + int(E[2]))
-					V.append(V[src] - Vector3(0, 1.5, 0)); N.append(N[src]); C.append(C[src]); Wt.append(Wt[src])
-				for k in cnt:
-					var s0 := (int(E[2]) * nw + k) if int(E[0]) == 0 else (k * nw + int(E[2]))
-					var s1 := (int(E[2]) * nw + k + 1) if int(E[0]) == 0 else ((k + 1) * nw + int(E[2]))
-					var b0 := base + k
-					var b1 := base + k + 1
-					# both windings: the skirt is seen from outside only, but which side depends on the edge
-					I.append_array(PackedInt32Array([s0, s1, b1, s0, b1, b0, s0, b1, s1, s0, b0, b1]))
-			_mi(parent, "Ground_%d_%d" % [tc / n, tr / n], _mesh(V, N, C, Wt, I), mat)
+			var ctr := Vector3(T.ox + (tc + c1) * 0.5, 0.0, T.oz + (tr + r1) * 0.5)
+			var edge := [tr == 0, r1 == T.H - 1, tc == 0, c1 == W - 1]
+			var fine := _tile(T, tc, tr, c1, r1, 1, ctr, edge)
+			var coarse := _tile(T, tc, tr, c1, r1, 4, ctr, [true, true, true, true])
+			var mi := _mi(parent, "Ground_%d_%d" % [tc / n, tr / n], fine, mat)
+			mi.position = ctr
+			mi.visibility_range_end = LOD_RANGE
+			mi.visibility_range_end_margin = 10.0
+			var mc := _mi(parent, "GroundLod_%d_%d" % [tc / n, tr / n], coarse, mat)
+			mc.position = ctr
+			mc.visibility_range_begin = LOD_RANGE
+			mc.visibility_range_begin_margin = 10.0
 			tiles += 1
-			tris += I.size() / 3
-	return {"tiles": tiles, "tris": tris}
+			tris += fine.surface_get_array_index_len(0) / 3
+			tris_far += coarse.surface_get_array_index_len(0) / 3
+	return {"tiles": tiles, "tris": tris, "tris_lod": tris_far}
+
+
+# one tile at a step of st corners, vertices relative to ctr; skirts on the edges flagged [north, south, west, east]
+static func _tile(T: FarmTerrain, tc: int, tr: int, c1: int, r1: int, st: int, ctr: Vector3, edge: Array) -> ArrayMesh:
+	var W := T.W
+	var cols := PackedInt32Array()
+	var c := tc
+	while c < c1:
+		cols.append(c)
+		c += st
+	cols.append(c1)
+	var rows := PackedInt32Array()
+	var r := tr
+	while r < r1:
+		rows.append(r)
+		r += st
+	rows.append(r1)
+	var nw := cols.size()
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var C := PackedColorArray()
+	var Wt := PackedColorArray()
+	var I := PackedInt32Array()
+	for rr in rows:
+		for cc in cols:
+			var i := rr * W + cc
+			V.append(Vector3(T.ox + cc, T.hf[i], T.oz + rr) - ctr)
+			var hx := T.hf[mini(i + 1, rr * W + W - 1)] - T.hf[maxi(i - 1, rr * W)]
+			var hz := T.hf[mini(i + W, (T.H - 1) * W + cc)] - T.hf[maxi(i - W, cc)]
+			N.append(Vector3(-hx * 0.5, 1.0, -hz * 0.5).normalized())
+			C.append(T.col[i])
+			Wt.append(T.wts[i])
+	for j in rows.size() - 1:
+		for k in nw - 1:
+			var a := j * nw + k
+			var b := a + 1
+			var d := a + nw
+			var e := d + 1
+			if (j + k + tr + tc) % 2 == 0:
+				I.append_array(PackedInt32Array([a, b, e, a, e, d]))
+			else:
+				I.append_array(PackedInt32Array([a, b, d, b, e, d]))
+	# skirts: [along cols (0) or rows (1), the fixed row / col index in the tile grid]
+	var sk := []
+	if edge[0]:
+		sk.append([0, 0])
+	if edge[1]:
+		sk.append([0, rows.size() - 1])
+	if edge[2]:
+		sk.append([1, 0])
+	if edge[3]:
+		sk.append([1, nw - 1])
+	for E: Array in sk:
+		var cnt := (nw - 1) if int(E[0]) == 0 else (rows.size() - 1)
+		var base := V.size()
+		for k in cnt + 1:
+			var src := (int(E[1]) * nw + k) if int(E[0]) == 0 else (k * nw + int(E[1]))
+			V.append(V[src] - Vector3(0, 1.5, 0)); N.append(N[src]); C.append(C[src]); Wt.append(Wt[src])
+		for k in cnt:
+			var s0 := (int(E[1]) * nw + k) if int(E[0]) == 0 else (k * nw + int(E[1]))
+			var s1 := (int(E[1]) * nw + k + 1) if int(E[0]) == 0 else ((k + 1) * nw + int(E[1]))
+			var b0 := base + k
+			var b1 := base + k + 1
+			# both windings: which side a skirt is seen from depends on the edge
+			I.append_array(PackedInt32Array([s0, s1, b1, s0, b1, b0, s0, b1, s1, s0, b0, b1]))
+	return _mesh(V, N, C, Wt, I)
 
 
 static func _axis(a0: float, a1: float) -> PackedFloat32Array:

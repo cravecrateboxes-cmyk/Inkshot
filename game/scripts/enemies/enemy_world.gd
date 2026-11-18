@@ -31,6 +31,7 @@ var ceiling := INF                   ## level.theme.env.ceiling.height (INF: ope
 var _ids := PackedInt32Array()
 ## open world: the areas as given, the margin within which the nearest area still counts as the player's, and
 ## whether flow fields run on a worker thread (the field is then up to one BFS old, about 1 to 3 frames)
+var stub := false                    ## the reference capture's stub world: no ray ever hits, every sight line is clear
 var open_world := false
 var area_margin := 24.0
 var threaded := true
@@ -240,12 +241,14 @@ func ground_at(x: float, z: float) -> float:
 
 ## world.los(ax, ay, az, bx, by, bz)
 func los(ax: float, ay: float, az: float, bx: float, by: float, bz: float) -> bool:
+	if stub:
+		return true
 	return box.los(ax, ay, az, bx, by, bz) if box != null else true
 
 
 ## world.ray(ox, oy, oz, dx, dy, dz, max): true on a hit (hit_t holds its distance)
 func ray(ox: float, oy: float, oz: float, dx: float, dy: float, dz: float, max_t: float) -> bool:
-	if box == null:
+	if box == null or stub:
 		return false
 	if box.ray(ox, oy, oz, dx, dy, dz, max_t):
 		hit_t = box.hit_t

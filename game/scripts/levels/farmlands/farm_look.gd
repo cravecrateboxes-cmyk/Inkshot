@@ -87,7 +87,12 @@ func hit_class(box_id: int, x := NAN, z := NAN) -> int:
 		if terrain != null and not is_nan(x):
 			return terrain.class_at(x, z)
 		return 7
-	return zl.hit_class(box_id) if zl != null else 1
+	if zl == null:
+		return 1
+	var pi := int(shim.world.piece[box_id]) if box_id < shim.world.count else -1
+	if pi >= 0 and String(shim.piece_names[pi]).begins_with("farm:"):
+		return FarmPieces.hit_class(String(shim.piece_names[pi]).substr(5))
+	return zl.hit_class(box_id)
 
 
 func end() -> void:

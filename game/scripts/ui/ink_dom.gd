@@ -298,6 +298,7 @@ func _draw() -> void:
 func _paint_layer(ci: CanvasItem, root_i: int, org: Vector2) -> void:
 	if els.is_empty():
 		return
+	InkCss.dpr = dpr   # screens with different capture sizes share the painter's rasterisation scale
 	if root_i < 0:
 		for group: Array in kids.get(-1, [[], [], []]):
 			for i: int in group:

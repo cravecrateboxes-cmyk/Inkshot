@@ -32,8 +32,12 @@ var is_open := false
 var tab := 0
 var sel: Dictionary = {"k": "slot", "i": 0}
 var skill_sel := ""
+var slot_cur := 0            ## gear.js S.slot: the weapon slot the cursor is on
 var confirm_respec := false
 var confirm_discard := ""
+## the carried guns' ammo for the tall layout's AMMO panel: [{id, mag, size, spare (INF = unlimited), cur}]
+var ammo: Array = []
+var max_hp := -1.0           ## the player's max health for the character sheet (> 0 overrides player.max_hp)
 var run := {}                ## {level, name, time, kills, retries, deaths}: the character tab's "This level" block
 
 
@@ -181,6 +185,7 @@ func _gact(a: String, d: Dictionary) -> void:
 		"slot":
 			Sfx.play("ui")
 			sel = {"k": "slot", "i": int(String(d.get("slot", "0")))}
+			slot_cur = int(sel["i"])
 		"gun":
 			Sfx.play("ui")
 			sel = {"k": "gun", "id": String(d.get("gun", ""))}
@@ -290,6 +295,8 @@ func _first_suggested() -> String:
 func render() -> void:
 	if profile == null:
 		return
+	sc.hi_res = true
+	InkScreen.hi_lib = sc.window_px.y >= 900.0
 	match TABS[tab]:
 		"inventory":
 			sc.show_layout(_card_layout())
@@ -409,6 +416,13 @@ func _inventory() -> void:
 	var eq_h := sc.q(".inv-eq")
 	_t(sc.q("span", sc.q(".ep-h", eq_h)), "%d/%d" % [lo.size(), mx], "right")
 	var chip_tpl := _chip_templates()
+	# the cursor slot (gear.js S.slot): its tile frame is yellow (.sel) and its number badge too (.inv-wrow.cur)
+	var styl := _slot_styles()
+	for i in rows.size():
+		if i < mx and not styl.is_empty():
+			var on := i == slot_cur
+			_copy_styles(sc.q(".inv-wslot", rows[i]), styl["tile_on" if on else "tile_off"])
+			_copy_styles(sc.q(".inv-num", rows[i]), styl["num_on" if on else "num_off"])
 	for i in rows.size():
 		var row: Dictionary = rows[i]
 		if i >= mx:
@@ -459,6 +473,34 @@ func _inventory() -> void:
 	var bag := sc.q(".inv-bag")
 	_t(sc.q("b", bag), "%d/%d" % [inv.size(), profile.bag_cap()], "right")
 	_gem_digits(sc.q(".inv-gems"), profile.gems())
+	# ---- AMMO (gear.js ammoPanel: only in the tall layout): one row per carried gun, the one in hand marked
+	var am := sc.q(".am-list")
+	if not am.is_empty():
+		var cur_src: Array = []
+		var plain_src: Array = []
+		var Lb: Array = InkScreen.lib("inventory").get("els", [])
+		var j := 0
+		while true:
+			var r5 := InkScreen.find_in(Lb, "li", j, InkScreen.find_in(Lb, ".am-list"))
+			if r5 < 0:
+				break
+			j += 1
+			if String(Lb[r5].get("cls", "")).contains("cur"):
+				cur_src = [Lb, r5]
+			elif plain_src.is_empty():
+				plain_src = [Lb, r5]
+		sc.vlist(am, ammo.size(), func(row: Dictionary, i: int) -> void:
+			var a: Dictionary = ammo[i]
+			var src: Array = cur_src if a.get("cur", false) else plain_src
+			if not src.is_empty():
+				_copy_styles(row, src)
+			sc.q(".am-pic", row)["thumb"] = _gun_key(String(a.get("id", "")))
+			var bs := sc.qa("b", row)
+			if bs.size() >= 2:
+				_t(bs[0], str(int(a.get("mag", 0))), "right")
+				_t(sc.q("small", bs[0]), "/%d" % int(a.get("size", 0)), "right")
+				var sp: Variant = a.get("spare", 0)
+				_t(bs[1], "∞" if (sp is float and is_inf(float(sp))) else str(int(sp)), "right"))
 	# ---- BACKPACK
 	_backpack(g, lo)
 	# ---- the item card on the left
@@ -466,6 +508,44 @@ func _inventory() -> void:
 
 
 ## the captured chip of each kind, as [layout els, index]: "<geom>|filled|<rarity>" / "<geom>|empty"
+## captured styles of a plain and of the selected weapon slot (inventory.json: slot 3 is the selected one)
+func _slot_styles() -> Dictionary:
+	var L: Array = InkScreen.lib("inventory").get("els", [])
+	var out := {}
+	var k := 0
+	while true:
+		var r := InkScreen.find_in(L, ".inv-wrow", k)
+		if r < 0:
+			break
+		k += 1
+		var on: bool = String(L[r].get("cls", "")).contains("cur")
+		var t := InkScreen.find_in(L, ".inv-wslot", 0, r)
+		var n := InkScreen.find_in(L, ".inv-num", 0, r)
+		if t >= 0 and not out.has("tile_on" if on else "tile_off"):
+			out["tile_on" if on else "tile_off"] = [L, t]
+			out["num_on" if on else "num_off"] = [L, n]
+	return out if out.size() == 4 else {}
+
+
+func _copy_styles(e: Dictionary, src: Array) -> void:
+	if e.is_empty():
+		return
+	var L: Array = src[0]
+	var a := InkScreen.subtree_of(L, int(src[1]))
+	var b := InkScreen.subtree_of(sc.dom.els, int(e["i"]))
+	for k in mini(a.size(), b.size()):
+		var x: Dictionary = sc.dom.els[b[k]]
+		var y: Dictionary = L[a[k]]
+		if String(x.get("tag", "")) != String(y.get("tag", "")):
+			continue
+		x["s"] = (y["s"] as Dictionary).duplicate()
+		for kk: String in ["bf", "af"]:
+			if y.has(kk):
+				x[kk] = (y[kk] as Dictionary).duplicate()
+			else:
+				x.erase(kk)
+
+
 func _chip_templates() -> Dictionary:
 	var out := {}
 	var L: Array = InkScreen.lib("inventory").get("els", [])
@@ -1072,6 +1152,75 @@ func _character() -> void:
 	if span > 0.0:
 		_t(sc.q("b", nx), "%s XP" % InkHud._fmt_int(int(ceil(span - float(xpp.get("into", 0))))), "left")
 		_t(nx, " to LV %d" % (lv + 1), "centre")
+
+
+	# combat stats (tabmenu.js characterPanel): health, shield, armour, then every multi-rank skill; owned rows .hl
+	var g: Dictionary = profile.gear()
+	var sk: Dictionary = profile.skills()
+	var sh: Variant = profile.worn("shield")
+	var vs: Variant = profile.worn("armor")
+	var vals: Array = []
+	var mhp := max_hp if max_hp > 0.0 else 100.0
+	if max_hp <= 0.0 and player != null and "max_hp" in player:
+		mhp = float(player.get("max_hp"))
+	vals.append([str(roundi(mhp)), false])
+	if sh is Dictionary:
+		var shp: Variant = InkLoot.perk_line(sh)
+		vals.append(["%s · %s/s%s" % [InkData.js_str(float(sh["stats"]["capacity"])), InkData.js_str(float(sh["stats"]["rate"])), (" · " + String(shp["name"])) if shp is Dictionary else ""], true])
+	else:
+		vals.append(["None", false])
+	if vs is Dictionary:
+		var va: Dictionary = InkLoot.armor_of(vs)
+		vals.append(["-%d%% · +%s hp" % [roundi(float(va["dr"]) * 100.0), InkData.js_str(float(va["hp"]))], true])
+	else:
+		vals.append(["None", false])
+	for s3: Dictionary in InkData.skills():
+		if int(s3.get("max", 1)) > 1:
+			var r3 := InkSkills.rank(sk, String(s3["id"]))
+			vals.append([("+%s%s" % [InkData.js_str(float(s3["ranks"][mini(r3, int(s3["max"])) - 1])), String(s3.get("unit", ""))]) if r3 > 0 else "—", r3 > 0])
+	var lis := sc.qa("li", sc.q(".ch-stats"))
+	var hl_src: Array = []
+	var pl_src: Array = []
+	var L: Array = InkScreen.lib("character").get("els", [])
+	var kk := 0
+	while hl_src.is_empty() or pl_src.is_empty():
+		var r4 := InkScreen.find_in(L, "li", kk, InkScreen.find_in(L, ".ch-stats"))
+		if r4 < 0:
+			break
+		kk += 1
+		if String(L[r4].get("cls", "")).contains("hl"):
+			if hl_src.is_empty():
+				hl_src = [L, r4]
+		elif pl_src.is_empty():
+			pl_src = [L, r4]
+	for i in mini(lis.size(), vals.size()):
+		var li: Dictionary = lis[i]
+		var src: Array = hl_src if vals[i][1] else pl_src
+		if not src.is_empty():
+			var a := InkScreen.subtree_of(src[0], int(src[1]))
+			var b := InkScreen.subtree_of(sc.dom.els, int(li["i"]))
+			for k in mini(a.size(), b.size()):
+				if String(sc.dom.els[b[k]].get("tag")) != "svg":
+					sc.dom.els[b[k]]["s"] = ((src[0] as Array)[a[k]]["s"] as Dictionary).duplicate()
+		_t(sc.q("b", li), String(vals[i][0]), "right")
+	# record: this level, career
+	var st: Dictionary = profile.slot.get("stats", {})
+	var rn := run
+	var lists := sc.qa(".ch-list")
+	var rec1 := [("%d · %s" % [int(rn.get("level", 1)), String(rn.get("name", ""))]) if rn.has("name") else "—", InkHud.mmss(float(rn.get("time", 0))), str(int(rn.get("kills", 0))), str(maxi(0, int(rn.get("retries", 0))))]
+	# weapons.js W.playable: not thrown, melee or projectile, and a model (InkThumbs knows the models)
+	var nweap := 0
+	for w: String in InkData.weapons().keys():
+		var fire: String = String(InkData.weapons()[w].get("fire", ""))
+		if fire != "throw" and fire != "melee" and fire != "projectile" and not InkThumbs.parts("gun", w).is_empty():
+			nweap += 1
+	var rec2 := [str(int(profile.slot.get("highest", 0))), str(int(st.get("kills", 0)) + int(rn.get("kills", 0))), str(int(st.get("deaths", 0)) + int(rn.get("deaths", 0))),
+		InkHud.mmss(float(st.get("time", 0)) + float(rn.get("time", 0))), "%d/%d" % [profile.arsenal().size(), nweap], str(int(g.get("found", 0))), str(profile.gems())]
+	for li_i in lists.size():
+		var vals2: Array = rec1 if li_i == 0 else rec2
+		var rows2 := sc.qa("li", lists[li_i])
+		for j in mini(rows2.size(), vals2.size()):
+			_t(sc.q("b", rows2[j]), String(vals2[j]), "right")
 
 
 func _wbar(fill: Dictionary, track: Dictionary, f: float) -> void:

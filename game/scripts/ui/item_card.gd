@@ -28,9 +28,9 @@ static func _f(d: Dictionary, k: String, dv: float = 0.0) -> float:
 
 # ------------------------------------------------------------------ models
 
-static func gun_stats(id: String, prof: InkProfile) -> Array:
+static func gun_stats(id: String, prof: InkProfile, with_mods := true) -> Array:
 	var base: Dictionary = InkData.weapons()[id]
-	var d: Dictionary = InkLoot.apply_mods(base, prof.attached(id))
+	var d: Dictionary = InkLoot.apply_mods(base, prof.attached(id) if with_mods else {})
 	var fx: Dictionary = prof.skill_fx()
 	var tmul: float = float((InkUI.TIERS[prof.tier_of(id)] as Dictionary)["dmg"])
 	var lmul: float = InkGunLevel.mul(prof.gun_level(id))

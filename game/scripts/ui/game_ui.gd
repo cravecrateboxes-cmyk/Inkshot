@@ -58,6 +58,7 @@ func setup(p: InkProfile, pl: Node = null) -> void:
 	profile = p
 	player = pl
 	kit.set_profile(p)
+	hud.profile = p
 	kit.player = pl
 	kit.hud = hud
 	if p != null:

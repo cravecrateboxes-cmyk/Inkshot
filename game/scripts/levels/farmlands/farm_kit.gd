@@ -92,6 +92,18 @@ func ground_under(x: float, z: float, hx: float, hz: float, yaw: float) -> float
 	return lo
 
 
+## the ground over a footprint: highest corner height (flat things that must not sink: pads, plates)
+func ground_over(x: float, z: float, hx: float, hz: float, yaw: float) -> float:
+	var hi := terrain.height_at(x, z)
+	var cs := cos(yaw)
+	var sn := sin(yaw)
+	for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+		var lx := q.x * hx
+		var lz := q.y * hz
+		hi = maxf(hi, terrain.height_at(x + lx * cs + lz * sn, z - lx * sn + lz * cs))
+	return hi
+
+
 ## Place a piece. opts: y (absolute), dy (added), s (scale), kind ("cover" default; "wall", "prop", "none" = no
 ## collision), fit ("min": stand on the lowest ground under the footprint, default for anything wider than 2 m;
 ## "centre"), multi (true: MultiMesh), shade (ground contact shade strength, default 0.35), no_shadow (true: do not
@@ -106,16 +118,45 @@ func put(short: String, x: float, z: float, yaw := 0.0, opts := {}) -> Transform
 		y = float(opts["y"])
 	else:
 		var fit: String = opts.get("fit", "min" if maxf(hx, hz) > 1.0 else "centre")
-		y = ground_under(x, z, hx * 0.8, hz * 0.8, yaw) if fit == "min" else terrain.height_at(x, z)
+		if fit == "min":
+			y = ground_under(x, z, hx * 0.8, hz * 0.8, yaw)
+		elif fit == "max":
+			y = ground_over(x, z, hx, hz, yaw)
+		else:
+			y = terrain.height_at(x, z)
 		y += float(opts.get("dy", 0.0))
 	var T := xform(x, y, z, yaw, s)
 	var fam := family(short)
 	if opts.get("multi", false):
 		var blk := float(opts.get("block", BLOCK))
-		var key := "%s|%d|%d" % [short, floori(x / blk), floori(z / blk)]
-		if not _multi.has(key):
-			_multi[key] = {"name": short, "fam": fam, "xf": [], "no_shadow": bool(opts.get("no_shadow", false)), "range": float(opts.get("range", 0.0))}
-		(_multi[key]["xf"] as Array).append(T)
+		var bx := floori(x / blk)
+		var bz := floori(z / blk)
+		var ctr := Vector3((bx + 0.5) * blk, 0.0, (bz + 0.5) * blk)
+		if opts.has("lod"):
+			# near piece to the range, a light far piece beyond (both MultiMeshes of the block)
+			var lod: Array = opts["lod"]
+			for v in 2:
+				var nm2: String = short if v == 0 else String(lod[0])
+				var k2 := "%s|%d|%d|L%d" % [nm2, bx, bz, v]
+				if not _multi.has(k2):
+					_multi[k2] = {"name": nm2, "fam": family(nm2), "xf": [], "no_shadow": bool(opts.get("no_shadow", false)) or v == 1, "range": 0.0,
+						"lod": v, "lod_range": float(lod[1]), "centre": ctr}
+				(_multi[k2]["xf"] as Array).append(Transform3D(T.basis, T.origin - ctr))
+		else:
+			var key := "%s|%d|%d" % [short, bx, bz]
+			if not _multi.has(key):
+				_multi[key] = {"name": short, "fam": fam, "xf": [], "no_shadow": bool(opts.get("no_shadow", false)), "range": float(opts.get("range", 0.0)), "centre": ctr}
+			(_multi[key]["xf"] as Array).append(Transform3D(T.basis, T.origin - ctr))
+	elif opts.has("lod"):
+		# two versions: this piece up to the range, a lighter one beyond (lod: [far piece, range m])
+		var lod: Array = opts["lod"]
+		var r := float(lod[1])
+		for v in 2:
+			var key3 := "%s|%d|%d|%s|L%d|%d" % [fam, floori(x / TILE), floori(z / TILE), "n" if opts.get("no_shadow", false) else "s", v, int(r)]
+			if not _lists.has(key3):
+				_lists[key3] = {"fam": fam, "items": [], "no_shadow": bool(opts.get("no_shadow", false)) or v == 1, "lod": v, "range": r,
+					"centre": Vector3((floori(x / TILE) + 0.5) * TILE, 0.0, (floori(z / TILE) + 0.5) * TILE)}
+			(_lists[key3]["items"] as Array).append([short if v == 0 else String(lod[0]), T])
 	else:
 		var key2 := "%s|%d|%d|%s" % [fam, floori(x / TILE), floori(z / TILE), "n" if opts.get("no_shadow", false) else "s"]
 		if not _lists.has(key2):
@@ -192,12 +233,22 @@ func build(parent: Node3D) -> Dictionary:
 	var verts := 0
 	for key: String in _lists:
 		var L: Dictionary = _lists[key]
-		var R := merge(L["items"])
+		var ctr: Vector3 = L.get("centre", Vector3.ZERO)
+		var R := merge(L["items"], ctr)
 		if R["mesh"] == null:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.name = key.replace("|", "_")
 		mi.mesh = R["mesh"]
+		mi.position = ctr
+		if L.has("lod"):
+			# distance to the tile's centre: near version to the range, the light one beyond
+			if int(L["lod"]) == 0:
+				mi.visibility_range_end = float(L["range"])
+				mi.visibility_range_end_margin = 10.0
+			else:
+				mi.visibility_range_begin = float(L["range"])
+				mi.visibility_range_begin_margin = 10.0
 		mi.material_override = material(L["fam"])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_meta("staticMerge", true)
@@ -225,6 +276,14 @@ func build(parent: Node3D) -> Dictionary:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = key.replace("|", "_").replace(":", "_")
 		mmi.multimesh = mm
+		mmi.position = M.get("centre", Vector3.ZERO)
+		if M.has("lod"):
+			if int(M["lod"]) == 0:
+				mmi.visibility_range_end = float(M["lod_range"])
+				mmi.visibility_range_end_margin = 12.0
+			else:
+				mmi.visibility_range_begin = float(M["lod_range"])
+				mmi.visibility_range_begin_margin = 12.0
 		mmi.material_override = material(M["fam"])
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if M["no_shadow"]:
@@ -259,7 +318,7 @@ func material(fam: String) -> Material:
 
 ## one mesh from placed pieces (ZoneMesher.merge with Transform3D placements): positions and normals turned, the
 ## outline direction carried in NORMAL with its length in UV2.x scaled by the placement's scale
-func merge(items: Array) -> Dictionary:
+func merge(items: Array, origin := Vector3.ZERO) -> Dictionary:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
 	var UV := PackedVector2Array()
@@ -271,6 +330,7 @@ func merge(items: Array) -> Dictionary:
 		if P.is_empty():
 			continue
 		var T: Transform3D = it[1]
+		T.origin -= origin
 		var base := V.size()
 		V.append_array(T * (P["v"] as PackedVector3Array))
 		var B := T.basis

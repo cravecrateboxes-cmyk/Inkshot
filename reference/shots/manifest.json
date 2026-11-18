@@ -48,7 +48,7 @@
   "hud": 14,
   "fieldkit": 26,
   "vfx": 30,
-  "maps": 15
+  "maps": 20
  },
  "images": [
   {
@@ -30301,6 +30301,2011 @@
     1280,
     720
    ]
+  },
+  {
+   "file": "maps/windfarm-all-on.jpg",
+   "category": "maps",
+   "script": "tools/ref/maps.js",
+   "env": {},
+   "url": "Source/dev.html?autotest=1&plan=windfarm",
+   "viewport": [
+    1280,
+    720
+   ],
+   "mode": "play",
+   "plan": "windfarm",
+   "level": 64,
+   "planName": "Wind Farm Ridge",
+   "themeId": "windfarm",
+   "zone": 0,
+   "tier": "high",
+   "camera": {
+    "pos": [
+     0,
+     1.55,
+     -2.5
+    ],
+    "yaw": 0.146,
+    "pitch": 0,
+    "roll": 0,
+    "fovVertical": 67.673,
+    "aspect": 1.778,
+    "near": 0.1,
+    "far": 1700,
+    "fovSettingHorizontal": 100,
+    "fovMul": 1
+   },
+   "vmCamera": {
+    "fovVertical": 58,
+    "near": 0.01,
+    "far": 10
+   },
+   "player": {
+    "pos": [
+     0,
+     0,
+     -2.5
+    ],
+    "yaw": 0.146,
+    "pitch": 0
+   },
+   "zoneInfo": {
+    "map": "windfarm_1",
+    "ox": -35.5,
+    "oz": -64,
+    "w": 72,
+    "h": 64
+   },
+   "weaponInHand": "pip",
+   "kind": "everything on",
+   "hud": true,
+   "viewmodelShown": true,
+   "robots": [
+    {
+     "enemy": "crawler",
+     "state": "chase",
+     "pos": [
+      -0.8,
+      0,
+      -7.15
+     ]
+    },
+    {
+     "enemy": "crawler",
+     "state": "chase",
+     "pos": [
+      1.41,
+      0,
+      -13.81
+     ]
+    },
+    {
+     "enemy": "crawler",
+     "state": "chase",
+     "pos": [
+      0.2,
+      0,
+      -20.97
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "attack",
+     "pos": [
+      -9.76,
+      3.15,
+      -20.13
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "windup",
+     "pos": [
+      -0.93,
+      3.09,
+      -23.92
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "keep",
+     "pos": [
+      10.23,
+      3.35,
+      -28.66
+     ]
+    },
+    {
+     "enemy": "crawler",
+     "state": "spawn",
+     "pos": [
+      8.7,
+      0.99,
+      -30.53
+     ]
+    },
+    {
+     "enemy": "crawler",
+     "state": "chase",
+     "pos": [
+      0.25,
+      0.08,
+      -34.39
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "spawn",
+     "pos": [
+      -21,
+      0.31,
+      -27.5
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "alert",
+     "pos": [
+      -12.52,
+      2.97,
+      -34.29
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "keep",
+     "pos": [
+      16.61,
+      0.22,
+      -32.61
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "keep",
+     "pos": [
+      -22.34,
+      0,
+      -29.72
+     ]
+    },
+    {
+     "enemy": "crawler",
+     "state": "chase",
+     "pos": [
+      4.3,
+      0,
+      -41.74
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "spawn",
+     "pos": [
+      -31.96,
+      1.16,
+      -28.47
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "keep",
+     "pos": [
+      -16.24,
+      0.07,
+      -45.24
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "alert",
+     "pos": [
+      26.26,
+      0,
+      -40.43
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "keep",
+     "pos": [
+      -13.89,
+      3,
+      -51.29
+     ]
+    },
+    {
+     "enemy": "hawk",
+     "state": "keep",
+     "pos": [
+      27.59,
+      3.12,
+      -45.14
+     ]
+    },
+    {
+     "enemy": "crawler",
+     "state": "chase",
+     "pos": [
+      -5.1,
+      0.82,
+      -54.6
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "keep",
+     "pos": [
+      18.06,
+      0.01,
+      -55.06
+     ]
+    },
+    {
+     "enemy": "mech",
+     "state": "keep",
+     "pos": [
+      -25.81,
+      0.64,
+      -54.79
+     ]
+    }
+   ],
+   "framesAfterWaveStart": 370,
+   "note": "level start + 6.2 s standing at the spawn point: first wave has reached the player, who is turned to face the nearest robot in sight; HUD and viewmodel on (starting pistol)",
+   "mapInfo": {
+    "planName": "Wind Farm Ridge",
+    "level": 64,
+    "themeId": "windfarm",
+    "zones": [
+     {
+      "map": "windfarm_1",
+      "ox": -35.5,
+      "oz": -64,
+      "w": 72,
+      "h": 64,
+      "entry": [
+       0,
+       -2.5
+      ]
+     },
+     {
+      "map": "windfarm_2",
+      "ox": -35.5,
+      "oz": -138,
+      "w": 72,
+      "h": 62,
+      "entry": [
+       0,
+       -78.5
+      ]
+     }
+    ],
+    "spawn": {
+     "pos": [
+      0,
+      0,
+      -2.5
+     ],
+     "yaw": 0
+    },
+    "env": {
+     "fogColor": "#d3e0e8",
+     "fogNear": 1100,
+     "fogFar": 1400,
+     "clear": null,
+     "sky": [
+      "#4A86C8",
+      "#D8E5EC"
+     ],
+     "sun": [
+      0.5,
+      0.68,
+      0.38
+     ],
+     "sunColor": "#FFF6E6",
+     "cameraFar": 1700,
+     "ceiling": null
+    },
+    "look": {
+     "family": "wild-ext",
+     "type": "ext-day",
+     "sunI": 1.45,
+     "sunColor": "#FFF6E6",
+     "ambSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "ambGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "ambI": 0.5,
+     "ambFloor": 0.03,
+     "albSat": 0.96,
+     "albGain": 0.9,
+     "albCeil": 0.8,
+     "fog": {
+      "length": 1100,
+      "far": null,
+      "color": null,
+      "sunGlow": [
+       1,
+       0.92,
+       0.78
+      ]
+     },
+     "ink": {
+      "color": "#0C0B10",
+      "px": 1.5,
+      "base": 0.0045,
+      "fade": [
+       45,
+       110
+      ],
+      "vmPx": 1.3
+     },
+     "sky": {
+      "clouds": 0.5,
+      "sunDisc": true
+     },
+     "floor": {
+      "cls": 0,
+      "gloss": 0.03
+     },
+     "wet": 0,
+     "dust": "pollen",
+     "exposure": 1,
+     "grade": {
+      "sat": 1,
+      "contrast": 0.18,
+      "lo": [
+       0.97,
+       1,
+       1.04
+      ],
+      "hi": [
+       1.03,
+       1,
+       0.96
+      ]
+     },
+     "bloom": {
+      "amount": 0.5,
+      "knee": 0.35
+     },
+     "vignette": 0.35,
+     "grain": 0.028,
+     "grid": {
+      "intensity": 1,
+      "radius": 13,
+      "emit": {}
+     },
+     "indoorAmb": 0.2,
+     "water": {
+      "body": 0.16,
+      "refl": 1,
+      "tint": [
+       1,
+       1,
+       1
+      ],
+      "flat": 0,
+      "color": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "dress": {
+      "density": 0.4,
+      "clutter": [
+       [
+        "StonesA",
+        2
+       ],
+       [
+        "GrassTuft",
+        3
+       ],
+       [
+        "GrassTuft2",
+        3
+       ]
+      ],
+      "floor": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "prints",
+        1
+       ],
+       [
+        "leaves",
+        0.5
+       ]
+      ],
+      "base": [
+       [
+        "grime2",
+        1
+       ],
+       [
+        "moss",
+        1
+       ]
+      ],
+      "wall": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "grimeBase",
+        1
+       ]
+      ]
+     },
+     "themeId": "windfarm",
+     "guessed": false
+    },
+    "post": {
+     "on": true,
+     "mode": "a",
+     "bloomAmt": 0.5,
+     "uExpo": 1,
+     "uBloom": 0.5,
+     "uSat": 1,
+     "uCon": 0.18,
+     "uVig": 0.35,
+     "uGrain": 0.028,
+     "uLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    },
+    "lookUniforms": {
+     "uSunI": 1.45,
+     "uAmbSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "uAmbGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "uAmbI": 0.5,
+     "uAmbFloor": 0.03,
+     "uIndoorAmb": 0.2,
+     "uAlbSat": 0.96,
+     "uAlbGain": 0.9,
+     "uAlbCeil": 0.8,
+     "uIndoor": 0,
+     "uEmBoost": 1.8,
+     "uShEdge": 0.0571,
+     "uSunDirW": [
+      0.5402,
+      0.7346,
+      0.4105
+     ],
+     "uSunFog": [
+      1,
+      0.92,
+      0.78
+     ],
+     "uInkFade": [
+      45,
+      110
+     ],
+     "uGridO": [
+      -38,
+      -167,
+      0.013,
+      0.0059
+     ],
+     "uGridY": [
+      0.9,
+      2.6,
+      2,
+      0.003
+     ],
+     "uGridI": 1,
+     "uGridOn": 1,
+     "uDetailOn": 1,
+     "uWet": 0,
+     "uCaustic": 0,
+     "uWaterBody": 0.16,
+     "uWaterFlat": 0,
+     "uWaterCol": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "uWaterRefl": [
+      1,
+      1,
+      1
+     ],
+     "uTime": 0.4,
+     "uGExpo": 1,
+     "uGSat": 1,
+     "uGCon": 0.18,
+     "uGLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uGHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    }
+   }
+  },
+  {
+   "file": "maps/windfarm-z0-long.jpg",
+   "category": "maps",
+   "script": "tools/ref/maps.js",
+   "env": {},
+   "url": "Source/dev.html?autotest=1&plan=windfarm",
+   "viewport": [
+    1280,
+    720
+   ],
+   "mode": "play",
+   "plan": "windfarm",
+   "level": 64,
+   "planName": "Wind Farm Ridge",
+   "themeId": "windfarm",
+   "zone": 0,
+   "tier": "high",
+   "camera": {
+    "pos": [
+     0,
+     1.55,
+     -2.5
+    ],
+    "yaw": -0.017,
+    "pitch": -0.04,
+    "roll": 0,
+    "fovVertical": 67.673,
+    "aspect": 1.778,
+    "near": 0.1,
+    "far": 1700,
+    "fovSettingHorizontal": 100,
+    "fovMul": 1
+   },
+   "vmCamera": {
+    "fovVertical": 58,
+    "near": 0.01,
+    "far": 10
+   },
+   "player": {
+    "pos": [
+     0,
+     0,
+     -2.5
+    ],
+    "yaw": -0.017,
+    "pitch": -0.04
+   },
+   "zoneInfo": {
+    "map": "windfarm_1",
+    "ox": -35.5,
+    "oz": -64,
+    "w": 72,
+    "h": 64
+   },
+   "weaponInHand": "pip",
+   "kind": "clean spot",
+   "spot": "z0-long",
+   "hud": false,
+   "viewmodelShown": false,
+   "robots": false,
+   "feetY": 0,
+   "mapInfo": {
+    "planName": "Wind Farm Ridge",
+    "level": 64,
+    "themeId": "windfarm",
+    "zones": [
+     {
+      "map": "windfarm_1",
+      "ox": -35.5,
+      "oz": -64,
+      "w": 72,
+      "h": 64,
+      "entry": [
+       0,
+       -2.5
+      ]
+     },
+     {
+      "map": "windfarm_2",
+      "ox": -35.5,
+      "oz": -138,
+      "w": 72,
+      "h": 62,
+      "entry": [
+       0,
+       -78.5
+      ]
+     }
+    ],
+    "spawn": {
+     "pos": [
+      0,
+      0,
+      -2.5
+     ],
+     "yaw": 0
+    },
+    "env": {
+     "fogColor": "#d3e0e8",
+     "fogNear": 1100,
+     "fogFar": 1400,
+     "clear": null,
+     "sky": [
+      "#4A86C8",
+      "#D8E5EC"
+     ],
+     "sun": [
+      0.5,
+      0.68,
+      0.38
+     ],
+     "sunColor": "#FFF6E6",
+     "cameraFar": 1700,
+     "ceiling": null
+    },
+    "look": {
+     "family": "wild-ext",
+     "type": "ext-day",
+     "sunI": 1.45,
+     "sunColor": "#FFF6E6",
+     "ambSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "ambGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "ambI": 0.5,
+     "ambFloor": 0.03,
+     "albSat": 0.96,
+     "albGain": 0.9,
+     "albCeil": 0.8,
+     "fog": {
+      "length": 1100,
+      "far": null,
+      "color": null,
+      "sunGlow": [
+       1,
+       0.92,
+       0.78
+      ]
+     },
+     "ink": {
+      "color": "#0C0B10",
+      "px": 1.5,
+      "base": 0.0045,
+      "fade": [
+       45,
+       110
+      ],
+      "vmPx": 1.3
+     },
+     "sky": {
+      "clouds": 0.5,
+      "sunDisc": true
+     },
+     "floor": {
+      "cls": 0,
+      "gloss": 0.03
+     },
+     "wet": 0,
+     "dust": "pollen",
+     "exposure": 1,
+     "grade": {
+      "sat": 1,
+      "contrast": 0.18,
+      "lo": [
+       0.97,
+       1,
+       1.04
+      ],
+      "hi": [
+       1.03,
+       1,
+       0.96
+      ]
+     },
+     "bloom": {
+      "amount": 0.5,
+      "knee": 0.35
+     },
+     "vignette": 0.35,
+     "grain": 0.028,
+     "grid": {
+      "intensity": 1,
+      "radius": 13,
+      "emit": {}
+     },
+     "indoorAmb": 0.2,
+     "water": {
+      "body": 0.16,
+      "refl": 1,
+      "tint": [
+       1,
+       1,
+       1
+      ],
+      "flat": 0,
+      "color": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "dress": {
+      "density": 0.4,
+      "clutter": [
+       [
+        "StonesA",
+        2
+       ],
+       [
+        "GrassTuft",
+        3
+       ],
+       [
+        "GrassTuft2",
+        3
+       ]
+      ],
+      "floor": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "prints",
+        1
+       ],
+       [
+        "leaves",
+        0.5
+       ]
+      ],
+      "base": [
+       [
+        "grime2",
+        1
+       ],
+       [
+        "moss",
+        1
+       ]
+      ],
+      "wall": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "grimeBase",
+        1
+       ]
+      ]
+     },
+     "themeId": "windfarm",
+     "guessed": false
+    },
+    "post": {
+     "on": true,
+     "mode": "a",
+     "bloomAmt": 0.5,
+     "uExpo": 1,
+     "uBloom": 0.5,
+     "uSat": 1,
+     "uCon": 0.18,
+     "uVig": 0.35,
+     "uGrain": 0.028,
+     "uLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    },
+    "lookUniforms": {
+     "uSunI": 1.45,
+     "uAmbSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "uAmbGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "uAmbI": 0.5,
+     "uAmbFloor": 0.03,
+     "uIndoorAmb": 0.2,
+     "uAlbSat": 0.96,
+     "uAlbGain": 0.9,
+     "uAlbCeil": 0.8,
+     "uIndoor": 0,
+     "uEmBoost": 1.8,
+     "uShEdge": 0.0571,
+     "uSunDirW": [
+      0.5402,
+      0.7346,
+      0.4105
+     ],
+     "uSunFog": [
+      1,
+      0.92,
+      0.78
+     ],
+     "uInkFade": [
+      45,
+      110
+     ],
+     "uGridO": [
+      -38,
+      -167,
+      0.013,
+      0.0059
+     ],
+     "uGridY": [
+      0.9,
+      2.6,
+      2,
+      0.003
+     ],
+     "uGridI": 1,
+     "uGridOn": 1,
+     "uDetailOn": 1,
+     "uWet": 0,
+     "uCaustic": 0,
+     "uWaterBody": 0.16,
+     "uWaterFlat": 0,
+     "uWaterCol": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "uWaterRefl": [
+      1,
+      1,
+      1
+     ],
+     "uTime": 0.4,
+     "uGExpo": 1,
+     "uGSat": 1,
+     "uGCon": 0.18,
+     "uGLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uGHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    }
+   }
+  },
+  {
+   "file": "maps/windfarm-z0-back.jpg",
+   "category": "maps",
+   "script": "tools/ref/maps.js",
+   "env": {},
+   "url": "Source/dev.html?autotest=1&plan=windfarm",
+   "viewport": [
+    1280,
+    720
+   ],
+   "mode": "play",
+   "plan": "windfarm",
+   "level": 64,
+   "planName": "Wind Farm Ridge",
+   "themeId": "windfarm",
+   "zone": 0,
+   "tier": "high",
+   "camera": {
+    "pos": [
+     0.5,
+     1.555,
+     -32
+    ],
+    "yaw": 3.125,
+    "pitch": -0.04,
+    "roll": 0,
+    "fovVertical": 67.673,
+    "aspect": 1.778,
+    "near": 0.1,
+    "far": 1700,
+    "fovSettingHorizontal": 100,
+    "fovMul": 1
+   },
+   "vmCamera": {
+    "fovVertical": 58,
+    "near": 0.01,
+    "far": 10
+   },
+   "player": {
+    "pos": [
+     0.5,
+     0.005,
+     -32
+    ],
+    "yaw": 3.125,
+    "pitch": -0.04
+   },
+   "zoneInfo": {
+    "map": "windfarm_1",
+    "ox": -35.5,
+    "oz": -64,
+    "w": 72,
+    "h": 64
+   },
+   "weaponInHand": "pip",
+   "kind": "clean spot",
+   "spot": "z0-back",
+   "hud": false,
+   "viewmodelShown": false,
+   "robots": false,
+   "feetY": 0.00490725738927722,
+   "mapInfo": {
+    "planName": "Wind Farm Ridge",
+    "level": 64,
+    "themeId": "windfarm",
+    "zones": [
+     {
+      "map": "windfarm_1",
+      "ox": -35.5,
+      "oz": -64,
+      "w": 72,
+      "h": 64,
+      "entry": [
+       0,
+       -2.5
+      ]
+     },
+     {
+      "map": "windfarm_2",
+      "ox": -35.5,
+      "oz": -138,
+      "w": 72,
+      "h": 62,
+      "entry": [
+       0,
+       -78.5
+      ]
+     }
+    ],
+    "spawn": {
+     "pos": [
+      0,
+      0,
+      -2.5
+     ],
+     "yaw": 0
+    },
+    "env": {
+     "fogColor": "#d3e0e8",
+     "fogNear": 1100,
+     "fogFar": 1400,
+     "clear": null,
+     "sky": [
+      "#4A86C8",
+      "#D8E5EC"
+     ],
+     "sun": [
+      0.5,
+      0.68,
+      0.38
+     ],
+     "sunColor": "#FFF6E6",
+     "cameraFar": 1700,
+     "ceiling": null
+    },
+    "look": {
+     "family": "wild-ext",
+     "type": "ext-day",
+     "sunI": 1.45,
+     "sunColor": "#FFF6E6",
+     "ambSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "ambGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "ambI": 0.5,
+     "ambFloor": 0.03,
+     "albSat": 0.96,
+     "albGain": 0.9,
+     "albCeil": 0.8,
+     "fog": {
+      "length": 1100,
+      "far": null,
+      "color": null,
+      "sunGlow": [
+       1,
+       0.92,
+       0.78
+      ]
+     },
+     "ink": {
+      "color": "#0C0B10",
+      "px": 1.5,
+      "base": 0.0045,
+      "fade": [
+       45,
+       110
+      ],
+      "vmPx": 1.3
+     },
+     "sky": {
+      "clouds": 0.5,
+      "sunDisc": true
+     },
+     "floor": {
+      "cls": 0,
+      "gloss": 0.03
+     },
+     "wet": 0,
+     "dust": "pollen",
+     "exposure": 1,
+     "grade": {
+      "sat": 1,
+      "contrast": 0.18,
+      "lo": [
+       0.97,
+       1,
+       1.04
+      ],
+      "hi": [
+       1.03,
+       1,
+       0.96
+      ]
+     },
+     "bloom": {
+      "amount": 0.5,
+      "knee": 0.35
+     },
+     "vignette": 0.35,
+     "grain": 0.028,
+     "grid": {
+      "intensity": 1,
+      "radius": 13,
+      "emit": {}
+     },
+     "indoorAmb": 0.2,
+     "water": {
+      "body": 0.16,
+      "refl": 1,
+      "tint": [
+       1,
+       1,
+       1
+      ],
+      "flat": 0,
+      "color": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "dress": {
+      "density": 0.4,
+      "clutter": [
+       [
+        "StonesA",
+        2
+       ],
+       [
+        "GrassTuft",
+        3
+       ],
+       [
+        "GrassTuft2",
+        3
+       ]
+      ],
+      "floor": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "prints",
+        1
+       ],
+       [
+        "leaves",
+        0.5
+       ]
+      ],
+      "base": [
+       [
+        "grime2",
+        1
+       ],
+       [
+        "moss",
+        1
+       ]
+      ],
+      "wall": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "grimeBase",
+        1
+       ]
+      ]
+     },
+     "themeId": "windfarm",
+     "guessed": false
+    },
+    "post": {
+     "on": true,
+     "mode": "a",
+     "bloomAmt": 0.5,
+     "uExpo": 1,
+     "uBloom": 0.5,
+     "uSat": 1,
+     "uCon": 0.18,
+     "uVig": 0.35,
+     "uGrain": 0.028,
+     "uLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    },
+    "lookUniforms": {
+     "uSunI": 1.45,
+     "uAmbSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "uAmbGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "uAmbI": 0.5,
+     "uAmbFloor": 0.03,
+     "uIndoorAmb": 0.2,
+     "uAlbSat": 0.96,
+     "uAlbGain": 0.9,
+     "uAlbCeil": 0.8,
+     "uIndoor": 0,
+     "uEmBoost": 1.8,
+     "uShEdge": 0.0571,
+     "uSunDirW": [
+      0.5402,
+      0.7346,
+      0.4105
+     ],
+     "uSunFog": [
+      1,
+      0.92,
+      0.78
+     ],
+     "uInkFade": [
+      45,
+      110
+     ],
+     "uGridO": [
+      -38,
+      -167,
+      0.013,
+      0.0059
+     ],
+     "uGridY": [
+      0.9,
+      2.6,
+      2,
+      0.003
+     ],
+     "uGridI": 1,
+     "uGridOn": 1,
+     "uDetailOn": 1,
+     "uWet": 0,
+     "uCaustic": 0,
+     "uWaterBody": 0.16,
+     "uWaterFlat": 0,
+     "uWaterCol": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "uWaterRefl": [
+      1,
+      1,
+      1
+     ],
+     "uTime": 0.4,
+     "uGExpo": 1,
+     "uGSat": 1,
+     "uGCon": 0.18,
+     "uGLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uGHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    }
+   }
+  },
+  {
+   "file": "maps/windfarm-z0-open.jpg",
+   "category": "maps",
+   "script": "tools/ref/maps.js",
+   "env": {},
+   "url": "Source/dev.html?autotest=1&plan=windfarm",
+   "viewport": [
+    1280,
+    720
+   ],
+   "mode": "play",
+   "plan": "windfarm",
+   "level": 64,
+   "planName": "Wind Farm Ridge",
+   "themeId": "windfarm",
+   "zone": 0,
+   "tier": "high",
+   "camera": {
+    "pos": [
+     -17.5,
+     1.55,
+     -44.8
+    ],
+    "yaw": 1.178,
+    "pitch": -0.04,
+    "roll": 0,
+    "fovVertical": 67.673,
+    "aspect": 1.778,
+    "near": 0.1,
+    "far": 1700,
+    "fovSettingHorizontal": 100,
+    "fovMul": 1
+   },
+   "vmCamera": {
+    "fovVertical": 58,
+    "near": 0.01,
+    "far": 10
+   },
+   "player": {
+    "pos": [
+     -17.5,
+     0,
+     -44.8
+    ],
+    "yaw": 1.178,
+    "pitch": -0.04
+   },
+   "zoneInfo": {
+    "map": "windfarm_1",
+    "ox": -35.5,
+    "oz": -64,
+    "w": 72,
+    "h": 64
+   },
+   "weaponInHand": "pip",
+   "kind": "clean spot",
+   "spot": "z0-open",
+   "hud": false,
+   "viewmodelShown": false,
+   "robots": false,
+   "feetY": 0,
+   "mapInfo": {
+    "planName": "Wind Farm Ridge",
+    "level": 64,
+    "themeId": "windfarm",
+    "zones": [
+     {
+      "map": "windfarm_1",
+      "ox": -35.5,
+      "oz": -64,
+      "w": 72,
+      "h": 64,
+      "entry": [
+       0,
+       -2.5
+      ]
+     },
+     {
+      "map": "windfarm_2",
+      "ox": -35.5,
+      "oz": -138,
+      "w": 72,
+      "h": 62,
+      "entry": [
+       0,
+       -78.5
+      ]
+     }
+    ],
+    "spawn": {
+     "pos": [
+      0,
+      0,
+      -2.5
+     ],
+     "yaw": 0
+    },
+    "env": {
+     "fogColor": "#d3e0e8",
+     "fogNear": 1100,
+     "fogFar": 1400,
+     "clear": null,
+     "sky": [
+      "#4A86C8",
+      "#D8E5EC"
+     ],
+     "sun": [
+      0.5,
+      0.68,
+      0.38
+     ],
+     "sunColor": "#FFF6E6",
+     "cameraFar": 1700,
+     "ceiling": null
+    },
+    "look": {
+     "family": "wild-ext",
+     "type": "ext-day",
+     "sunI": 1.45,
+     "sunColor": "#FFF6E6",
+     "ambSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "ambGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "ambI": 0.5,
+     "ambFloor": 0.03,
+     "albSat": 0.96,
+     "albGain": 0.9,
+     "albCeil": 0.8,
+     "fog": {
+      "length": 1100,
+      "far": null,
+      "color": null,
+      "sunGlow": [
+       1,
+       0.92,
+       0.78
+      ]
+     },
+     "ink": {
+      "color": "#0C0B10",
+      "px": 1.5,
+      "base": 0.0045,
+      "fade": [
+       45,
+       110
+      ],
+      "vmPx": 1.3
+     },
+     "sky": {
+      "clouds": 0.5,
+      "sunDisc": true
+     },
+     "floor": {
+      "cls": 0,
+      "gloss": 0.03
+     },
+     "wet": 0,
+     "dust": "pollen",
+     "exposure": 1,
+     "grade": {
+      "sat": 1,
+      "contrast": 0.18,
+      "lo": [
+       0.97,
+       1,
+       1.04
+      ],
+      "hi": [
+       1.03,
+       1,
+       0.96
+      ]
+     },
+     "bloom": {
+      "amount": 0.5,
+      "knee": 0.35
+     },
+     "vignette": 0.35,
+     "grain": 0.028,
+     "grid": {
+      "intensity": 1,
+      "radius": 13,
+      "emit": {}
+     },
+     "indoorAmb": 0.2,
+     "water": {
+      "body": 0.16,
+      "refl": 1,
+      "tint": [
+       1,
+       1,
+       1
+      ],
+      "flat": 0,
+      "color": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "dress": {
+      "density": 0.4,
+      "clutter": [
+       [
+        "StonesA",
+        2
+       ],
+       [
+        "GrassTuft",
+        3
+       ],
+       [
+        "GrassTuft2",
+        3
+       ]
+      ],
+      "floor": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "prints",
+        1
+       ],
+       [
+        "leaves",
+        0.5
+       ]
+      ],
+      "base": [
+       [
+        "grime2",
+        1
+       ],
+       [
+        "moss",
+        1
+       ]
+      ],
+      "wall": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "grimeBase",
+        1
+       ]
+      ]
+     },
+     "themeId": "windfarm",
+     "guessed": false
+    },
+    "post": {
+     "on": true,
+     "mode": "a",
+     "bloomAmt": 0.5,
+     "uExpo": 1,
+     "uBloom": 0.5,
+     "uSat": 1,
+     "uCon": 0.18,
+     "uVig": 0.35,
+     "uGrain": 0.028,
+     "uLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    },
+    "lookUniforms": {
+     "uSunI": 1.45,
+     "uAmbSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "uAmbGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "uAmbI": 0.5,
+     "uAmbFloor": 0.03,
+     "uIndoorAmb": 0.2,
+     "uAlbSat": 0.96,
+     "uAlbGain": 0.9,
+     "uAlbCeil": 0.8,
+     "uIndoor": 0,
+     "uEmBoost": 1.8,
+     "uShEdge": 0.0571,
+     "uSunDirW": [
+      0.5402,
+      0.7346,
+      0.4105
+     ],
+     "uSunFog": [
+      1,
+      0.92,
+      0.78
+     ],
+     "uInkFade": [
+      45,
+      110
+     ],
+     "uGridO": [
+      -38,
+      -167,
+      0.013,
+      0.0059
+     ],
+     "uGridY": [
+      0.9,
+      2.6,
+      2,
+      0.003
+     ],
+     "uGridI": 1,
+     "uGridOn": 1,
+     "uDetailOn": 1,
+     "uWet": 0,
+     "uCaustic": 0,
+     "uWaterBody": 0.16,
+     "uWaterFlat": 0,
+     "uWaterCol": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "uWaterRefl": [
+      1,
+      1,
+      1
+     ],
+     "uTime": 0.4,
+     "uGExpo": 1,
+     "uGSat": 1,
+     "uGCon": 0.18,
+     "uGLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uGHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    }
+   }
+  },
+  {
+   "file": "maps/windfarm-z1-long.jpg",
+   "category": "maps",
+   "script": "tools/ref/maps.js",
+   "env": {},
+   "url": "Source/dev.html?autotest=1&plan=windfarm",
+   "viewport": [
+    1280,
+    720
+   ],
+   "mode": "play",
+   "plan": "windfarm",
+   "level": 64,
+   "planName": "Wind Farm Ridge",
+   "themeId": "windfarm",
+   "zone": 0,
+   "tier": "high",
+   "camera": {
+    "pos": [
+     0,
+     1.55,
+     -78.5
+    ],
+    "yaw": -0.018,
+    "pitch": -0.04,
+    "roll": 0,
+    "fovVertical": 67.673,
+    "aspect": 1.778,
+    "near": 0.1,
+    "far": 1700,
+    "fovSettingHorizontal": 100,
+    "fovMul": 1
+   },
+   "vmCamera": {
+    "fovVertical": 58,
+    "near": 0.01,
+    "far": 10
+   },
+   "player": {
+    "pos": [
+     0,
+     0,
+     -78.5
+    ],
+    "yaw": -0.018,
+    "pitch": -0.04
+   },
+   "zoneInfo": {
+    "map": "windfarm_1",
+    "ox": -35.5,
+    "oz": -64,
+    "w": 72,
+    "h": 64
+   },
+   "weaponInHand": "pip",
+   "kind": "clean spot",
+   "spot": "z1-long",
+   "hud": false,
+   "viewmodelShown": false,
+   "robots": false,
+   "feetY": 0,
+   "mapInfo": {
+    "planName": "Wind Farm Ridge",
+    "level": 64,
+    "themeId": "windfarm",
+    "zones": [
+     {
+      "map": "windfarm_1",
+      "ox": -35.5,
+      "oz": -64,
+      "w": 72,
+      "h": 64,
+      "entry": [
+       0,
+       -2.5
+      ]
+     },
+     {
+      "map": "windfarm_2",
+      "ox": -35.5,
+      "oz": -138,
+      "w": 72,
+      "h": 62,
+      "entry": [
+       0,
+       -78.5
+      ]
+     }
+    ],
+    "spawn": {
+     "pos": [
+      0,
+      0,
+      -2.5
+     ],
+     "yaw": 0
+    },
+    "env": {
+     "fogColor": "#d3e0e8",
+     "fogNear": 1100,
+     "fogFar": 1400,
+     "clear": null,
+     "sky": [
+      "#4A86C8",
+      "#D8E5EC"
+     ],
+     "sun": [
+      0.5,
+      0.68,
+      0.38
+     ],
+     "sunColor": "#FFF6E6",
+     "cameraFar": 1700,
+     "ceiling": null
+    },
+    "look": {
+     "family": "wild-ext",
+     "type": "ext-day",
+     "sunI": 1.45,
+     "sunColor": "#FFF6E6",
+     "ambSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "ambGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "ambI": 0.5,
+     "ambFloor": 0.03,
+     "albSat": 0.96,
+     "albGain": 0.9,
+     "albCeil": 0.8,
+     "fog": {
+      "length": 1100,
+      "far": null,
+      "color": null,
+      "sunGlow": [
+       1,
+       0.92,
+       0.78
+      ]
+     },
+     "ink": {
+      "color": "#0C0B10",
+      "px": 1.5,
+      "base": 0.0045,
+      "fade": [
+       45,
+       110
+      ],
+      "vmPx": 1.3
+     },
+     "sky": {
+      "clouds": 0.5,
+      "sunDisc": true
+     },
+     "floor": {
+      "cls": 0,
+      "gloss": 0.03
+     },
+     "wet": 0,
+     "dust": "pollen",
+     "exposure": 1,
+     "grade": {
+      "sat": 1,
+      "contrast": 0.18,
+      "lo": [
+       0.97,
+       1,
+       1.04
+      ],
+      "hi": [
+       1.03,
+       1,
+       0.96
+      ]
+     },
+     "bloom": {
+      "amount": 0.5,
+      "knee": 0.35
+     },
+     "vignette": 0.35,
+     "grain": 0.028,
+     "grid": {
+      "intensity": 1,
+      "radius": 13,
+      "emit": {}
+     },
+     "indoorAmb": 0.2,
+     "water": {
+      "body": 0.16,
+      "refl": 1,
+      "tint": [
+       1,
+       1,
+       1
+      ],
+      "flat": 0,
+      "color": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "dress": {
+      "density": 0.4,
+      "clutter": [
+       [
+        "StonesA",
+        2
+       ],
+       [
+        "GrassTuft",
+        3
+       ],
+       [
+        "GrassTuft2",
+        3
+       ]
+      ],
+      "floor": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "prints",
+        1
+       ],
+       [
+        "leaves",
+        0.5
+       ]
+      ],
+      "base": [
+       [
+        "grime2",
+        1
+       ],
+       [
+        "moss",
+        1
+       ]
+      ],
+      "wall": [
+       [
+        "moss",
+        1
+       ],
+       [
+        "grimeBase",
+        1
+       ]
+      ]
+     },
+     "themeId": "windfarm",
+     "guessed": false
+    },
+    "post": {
+     "on": true,
+     "mode": "a",
+     "bloomAmt": 0.5,
+     "uExpo": 1,
+     "uBloom": 0.5,
+     "uSat": 1,
+     "uCon": 0.18,
+     "uVig": 0.35,
+     "uGrain": 0.028,
+     "uLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    },
+    "lookUniforms": {
+     "uSunI": 1.45,
+     "uAmbSky": [
+      0.55,
+      0.66,
+      0.85
+     ],
+     "uAmbGround": [
+      0.3,
+      0.34,
+      0.24
+     ],
+     "uAmbI": 0.5,
+     "uAmbFloor": 0.03,
+     "uIndoorAmb": 0.2,
+     "uAlbSat": 0.96,
+     "uAlbGain": 0.9,
+     "uAlbCeil": 0.8,
+     "uIndoor": 0,
+     "uEmBoost": 1.8,
+     "uShEdge": 0.0571,
+     "uSunDirW": [
+      0.5402,
+      0.7346,
+      0.4105
+     ],
+     "uSunFog": [
+      1,
+      0.92,
+      0.78
+     ],
+     "uInkFade": [
+      45,
+      110
+     ],
+     "uGridO": [
+      -38,
+      -167,
+      0.013,
+      0.0059
+     ],
+     "uGridY": [
+      0.9,
+      2.6,
+      2,
+      0.003
+     ],
+     "uGridI": 1,
+     "uGridOn": 1,
+     "uDetailOn": 1,
+     "uWet": 0,
+     "uCaustic": 0,
+     "uWaterBody": 0.16,
+     "uWaterFlat": 0,
+     "uWaterCol": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "uWaterRefl": [
+      1,
+      1,
+      1
+     ],
+     "uTime": 0.4,
+     "uGExpo": 1,
+     "uGSat": 1,
+     "uGCon": 0.18,
+     "uGLo": [
+      0.97,
+      1,
+      1.04
+     ],
+     "uGHi": [
+      1.03,
+      1,
+      0.96
+     ]
+    }
+   }
   }
  ]
 }

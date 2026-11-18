@@ -16,8 +16,38 @@ def slim(e):
     o = {k: e[k] for k in KEEP if k in e}
     o['s'] = {k: v for k, v in e.get('s', {}).items() if k not in DROP_S or k == 'display'}
     return o
+def _mat(tf):
+    if not tf or not tf.startswith('matrix('): return None
+    a, b, c, dd, e, f = [float(v) for v in tf[7:-1].split(',')]
+    return a, b, c, dd, e, f
+def unstick(els):
+    """An element whose transform is under a CSS transition keeps its transform while the capture switches transforms
+    off (phase B), so its layout box (and its descendants') was recorded transformed: r == l with a non-identity
+    transform. Map those boxes back through the inverse of the element's own 2D transform."""
+    kids = {}
+    for e in els: kids.setdefault(e.get('p', -1), []).append(e['i'])
+    for e in els:
+        m = _mat(e.get('tf'))
+        if not m or 'r' not in e: continue
+        a, b, c, dd, tx, ty = m
+        if abs(b) > 1e-6 or abs(c) > 1e-6 or (abs(a - 1) < 1e-6 and abs(dd - 1) < 1e-6 and abs(tx) < 1e-6 and abs(ty) < 1e-6): continue
+        if any(abs(x - y) > 0.02 for x, y in zip(e['r'], e['l'])): continue
+        o = [float(v.replace('px', '')) for v in e.get('to', '0px 0px').split()[:2]]
+        # true top-left: r.pos = l.pos + o - A o + t
+        lx = e['r'][0] - o[0] + a * o[0] - tx; ly = e['r'][1] - o[1] + dd * o[1] - ty
+        ox, oy = lx + o[0], ly + o[1]
+        def inv(x, y): return ox + (x - ox - tx) / a, oy + (y - oy - ty) / dd
+        stack = [e['i']]
+        while stack:
+            i = stack.pop(); x = els[i]
+            x0, y0 = inv(x['l'][0], x['l'][1])
+            x['l'] = [round(x0, 2), round(y0, 2), round(x['l'][2] / a, 2), round(x['l'][3] / dd, 2)]
+            if 'tr' in x:
+                x['tr'] = [[[*inv(q[0], q[1]), q[2] / a, q[3] / dd] for q in rects] for rects in x['tr']]
+            stack.extend(kids.get(i, []))
 def load(f):
     d = json.load(open(f))
+    unstick(d['els'])
     d['els'] = [slim(e) for e in d['els']]
     return d
 VKEYS = ('s', 'bf', 'af', 'tf', 'to', 'vis')

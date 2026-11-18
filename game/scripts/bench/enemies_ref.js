@@ -46,8 +46,8 @@ function runs(types) {
     while (!IB.LightGrid.idle()) IB.LightGrid.work(50);
     (G.pickups || []).forEach(pk => { pk.on = false; if (pk.mesh) pk.mesh.visible = false; });
     (G.weaponStands || []).forEach(w => { w.taken = true; w.group.visible = false; });
-    const H = window.__H = { ev: [], f: 0, k: 0, base: 1e6 };
-    window.__seed = (a) => { Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    const H = window.__H = { ev: [], f: 0, k: 0, base: 1e6, rn: 0 };
+    window.__seed = (a) => { H.rn = 0; Math.random = function () { H.rn++; a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
     // effects, sound and projectiles: present (the JS guards read true) but silent and without random numbers
     Object.keys(IB.FX).forEach(k => { if (typeof IB.FX[k] === 'function' && k !== 'update' && k !== 'clear' && k !== 'init') IB.FX[k] = noop; });
     Object.keys(IB.Boom).forEach(k => { if (typeof IB.Boom[k] === 'function' && !/^(update|clear|init|levelStart)$/.test(k)) IB.Boom[k] = noop; });
@@ -115,10 +115,11 @@ function runs(types) {
         r.state = 'alert'; r.st = 0; r.x = sp.x; r.z = sp.z; r.y = v.flying ? r.hy : 0; r.vx = r.vz = 0; r.can = null; r.ceil = Infinity; r.landY = 0; r.fy = r.gy = 0;
       }
       Object.keys(spec.set || {}).forEach(k => { r[k] = spec.set[k]; });
+      const tv0 = r.trVariant, rn0 = H.rn;
       H.k++; AI.sync();   // one pose pass so the trooper rig's clock starts from a known time
       H.last = { x: r.x, y: r.y, z: r.z };
       return { spot: sp, player: [px, 0, pz], variant: { armour: r.armour, tintHex: r.tintHex, torso: r.torso, helm: r.helm, elem: r.elem, weaponId: r.weaponId, launcher: r.launcher, round: r.round, skin: r.skin, sloppy: r.sloppy, trVariant: r.trVariant, hover: r.hover, specks: r.specks, split: r.split },
-        vis: { radius: v.radius, y0: v.y0, y1: v.y1, coreY: v.coreY, coreZ: v.coreZ, coreR: v.coreR, headY: v.headY, headR: v.headR, headZ: v.headZ, eye: v.eye }, maxHp: r.maxHp, maxShield: r.maxShield };
+        rn: H.rn, rn0: rn0, tv0: tv0 === undefined ? null : tv0, vis: { radius: v.radius, y0: v.y0, y1: v.y1, coreY: v.coreY, coreZ: v.coreZ, coreR: v.coreR, headY: v.headY, headR: v.headR, headZ: v.headZ, eye: v.eye }, maxHp: r.maxHp, maxShield: r.maxShield };
     };
     H.cam = function () {
       const r = H.r, v = AI.VIS[r.type], P = H.P, spec = H.spec;
@@ -138,7 +139,7 @@ function runs(types) {
           if (e[1] === 'kill') AI.damage(r, 1e9, {}, H.ctx.onKill);
         });
         AI.update(1 / 60, H.ctx); H.k++; AI.sync(); AI.updateCorpses(1 / 60);
-        const row = { f: H.f, on: r.on, state: r.state, act: r.act || '', x: r.x, y: r.y, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, sees: !!r.seesPlayer, s: {} };
+        const row = { rn: H.rn, f: H.f, on: r.on, state: r.state, act: r.act || '', x: r.x, y: r.y, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, sees: !!r.seesPlayer, s: {} };
         KEYS.forEach(k => { if (typeof r[k] === 'number') row.s[k] = r[k]; });
         if (r.weaponId === 'kusari') { row.s.ksx = r.ks.x; row.s.ksy = r.ks.y; row.s.ksz = r.ks.z; row.km = r.km; }
         if (H.f % 3 === 0 || spec.pose) {

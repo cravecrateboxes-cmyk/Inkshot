@@ -66,15 +66,41 @@ func _screen(n: String, apply: Callable, f := 0) -> void:
 	sc.show_layout(n)
 	_only_overlay()
 	_border_images()
+	# keyboard order = menus.js: '.btn, .set-cat[aria-selected="true"], .switch, .range, .seg button' in document order
 	buttons.clear()
-	var k := 0
+	var prim := -1
 	for e: Dictionary in sc.dom.els:
-		var dat: Variant = e.get("data")
-		if dat is Dictionary and (dat as Dictionary).has("act"):
-			e["hit"] = String(dat["act"])
-			buttons.append({"el": e, "act": String(dat["act"])})
-		k += 1
-	_focus(f, true)
+		var cls: PackedStringArray = String(e.get("cls", "")).split(" ", false)
+		var dat: Dictionary = e.get("data", {}) if e.get("data") is Dictionary else {}
+		var attr: Dictionary = e.get("attr", {}) if e.get("attr") is Dictionary else {}
+		var parent_cls := String(sc.dom.els[int(e["p"])].get("cls", "")) if int(e.get("p", -1)) >= 0 else ""
+		var a := ""
+		if cls.has("btn"):
+			a = String(dat.get("act", ""))
+		elif cls.has("set-cat") and String(attr.get("aria-selected", "")) == "true":
+			a = "cat"
+		elif cls.has("switch") or cls.has("range"):
+			a = "set:" + String(e.get("id", "")).trim_prefix("s_")
+		elif String(e.get("tag", "")) == "button" and parent_cls.split(" ").has("seg"):
+			a = "seg:%s:%s" % [String(dat.get("key", "")), String(dat.get("val", ""))]
+		else:
+			if cls.has("set-cat"):
+				e["hit"] = "cat:" + String(dat.get("cat", ""))
+			continue
+		if cls.has("range"):
+			e["custom"] = true
+		e["hit"] = a
+		if cls.has("primary") and prim < 0:
+			prim = buttons.size()
+		buttons.append({"el": e, "act": a})
+	sc.dom.custom_paint = _custom
+	# opening state = the base capture (menus.js show() focuses the primary button without a key press)
+	focus = prim if (f == 0 and prim >= 0) else f
+	sc.state("")
+	_border_images()
+	if _apply.is_valid():
+		_apply.call()
+	sc.dom.refresh()
 
 
 ## the captures hold the whole page; a menu shows only its overlay (+ the dim of the overlay itself)
@@ -109,6 +135,7 @@ func _border_images() -> void:
 
 func _focus(i: int, force := false) -> void:
 	if buttons.is_empty():
+		_border_images()
 		if _apply.is_valid():
 			_apply.call()
 		sc.dom.refresh()
@@ -119,6 +146,7 @@ func _focus(i: int, force := false) -> void:
 	focus = i
 	var st := "f%d" % i
 	sc.state(st if sc.variants.has(st) else "")
+	_border_images()
 	if _apply.is_valid():
 		_apply.call()
 	sc.dom.refresh()
@@ -183,6 +211,20 @@ func _press(a: String, _el: Dictionary) -> void:
 		if a == "back" or a == "done":
 			act.emit("back")
 			return
+		if a.begins_with("cat:"):
+			_cat = a.substr(4)
+			_render_settings()
+			return
+		if a == "cat":
+			_step_cat(1)
+			return
+		if a.begins_with("seg:"):
+			var p := a.split(":")
+			_settings[p[1]] = p[2]
+			setting_changed.emit(p[1], p[2])
+			_settings_texts()
+			sc.dom.refresh()
+			return
 		if _adjust(a, 1):
 			return
 	act.emit(a)
@@ -193,6 +235,16 @@ static func _sfx(n: String, opts: Dictionary = {}) -> void:
 
 
 # ------------------------------------------------------------------------------------------------ screens
+
+## menus.js TIPS, without the trash-bot wording (owner rule: no junk theming)
+const TIPS := [
+	["Hey, ranger!", "Shoot the glowing core on a robot's back for bonus damage."],
+	["Pro tip", "Hit Tab mid-fight to open the field kit: swap guns, fit attachments and spend skill points. Time stops while it is open."],
+	["Listen up", "Shield cells soak damage before your health and recharge after a short break. Duck behind a crate!"],
+	["Did you know?", "About one robot in twenty drops loot. Follow the coloured beam: blue is rare, purple is epic."],
+	["Word of advice", "Clear level 10 to unlock a third carry slot. Three guns, zero excuses."],
+]
+
 
 func title(d: Dictionary) -> void:
 	data = d
@@ -225,8 +277,12 @@ func _title_texts() -> void:
 			_t(sc.q("b", rows[3]), "%d/%d" % [int(s.get("highest", 0)), camp], "right")
 	var tip := sc.q(".tipbox")
 	if not tip.is_empty():
-		var tips := [["Pro tip", "Hit Tab mid-fight to open the field kit: swap guns, fit attachments and spend skill points. Time stops while it is open."]]
-		_t(sc.q("b", tip), tips[0][0])
+		var t2: Array = TIPS[int(data.get("tip", 1)) % TIPS.size()]
+		_t(sc.q("b", tip), t2[0])
+		_t(sc.q("p", tip), t2[1])
+	if s == null:
+		# first run: "Play" with the first map's name as its hint
+		_t(sc.q(".hint", sc.q(".btn.mm-item")), String(data.get("level_name", "")))
 
 
 func _logo(w: Dictionary) -> void:
@@ -350,6 +406,7 @@ func _settings_texts() -> void:
 	var cr := sc.qa("span", sc.q(".crumb"))
 	if not cr.is_empty():
 		_t(cr[0], "Paused" if _from == "pause" else "Main menu")
+	_controls()
 	# values shown by the rows: v_<key> spans (sliders) are rewritten from the settings
 	for e: Dictionary in sc.dom.els:
 		var id: String = e.get("id", "")
@@ -357,6 +414,75 @@ func _settings_texts() -> void:
 			var key := id.substr(2)
 			if _settings.has(key):
 				_t(e, _fmt_setting(key, _settings[key]), "right")
+
+
+## ui.css .range: a 6 px track filled with --holo to --f, ringed in ink; an 18 x 30 paper thumb (yellow in the row in focus)
+func _custom(ci: CanvasItem, e: Dictionary, r: Rect2, alpha: float) -> void:
+	if not String(e.get("cls", "")).contains("range"):
+		return
+	var inp: Dictionary = e.get("input", {})
+	var key := String(e.get("id", "")).trim_prefix("s_")
+	var mn := String(inp.get("min", "0")).to_float()
+	var mx := String(inp.get("max", "1")).to_float()
+	var v := float(_settings.get(key, String(inp.get("value", "0")).to_float()))
+	var f := clampf((v - mn) / maxf(0.0001, mx - mn), 0.0, 1.0)
+	var ink := Color("15121C", alpha)
+	var tr := Rect2(r.position.x, r.get_center().y - 3.0, r.size.x, 6.0)
+	ci.draw_rect(tr.grow(2.0), ink)
+	ci.draw_rect(Rect2(tr.position, Vector2(tr.size.x * f, 6.0)), Color("52E5F4", alpha))
+	ci.draw_rect(Rect2(tr.position.x + tr.size.x * f, tr.position.y, tr.size.x * (1.0 - f), 6.0), Color(82 / 255.0, 229 / 255.0, 244 / 255.0, 0.2 * alpha))
+	var row: Dictionary = sc.dom.els[int(e["p"])]
+	var cur: bool = String(row.get("cls", "")).contains("cur")
+	var th := Rect2(r.position.x + f * (r.size.x - 18.0), r.get_center().y - 15.0, 18.0, 30.0)
+	ci.draw_rect(th, Color("FFD23F" if cur else "FFFDF7", alpha))
+	InkCss.ring(ci, InkCss.round_rect(th, 0.0), InkCss.round_rect(th.grow(-3.0), 0.0), ink, ink)
+
+
+## the switches and segmented controls show the settings' values (ui.css .switch:checked, .seg button[aria-pressed])
+func _controls() -> void:
+	for e: Dictionary in sc.dom.els:
+		var cls: PackedStringArray = String(e.get("cls", "")).split(" ", false)
+		if cls.has("switch"):
+			var key := String(e.get("id", "")).trim_prefix("s_")
+			var on := bool(_settings.get(key, (e.get("input", {}) as Dictionary).get("checked", false)))
+			if not e.has("_s0"):
+				e["_s0"] = (e["s"] as Dictionary).duplicate()
+				e["_af0"] = (e.get("af", {}) as Dictionary).duplicate()
+			e["s"] = (e["_s0"] as Dictionary).duplicate()
+			e["af"] = (e["_af0"] as Dictionary).duplicate()
+			if on:
+				e["s"]["backgroundColor"] = "rgb(82, 229, 244)"
+				e["s"]["boxShadow"] = "rgb(21, 18, 28) 0px 0px 0px 2px inset"
+				e["af"]["backgroundColor"] = "rgb(21, 18, 28)"
+				e["af"]["tf"] = "matrix(1, 0, 0, 1, 32, 0)"
+			var txt := sc.q(".sw-txt", sc.dom.els[int(e["p"])])
+			if txt.is_empty():
+				continue
+			_t(txt, "On" if on else "Off", "right")
+		elif cls.has("seg"):
+			var bts := sc.children(e)
+			if not bts.is_empty():
+				var key2 := String((bts[0].get("data", {}) as Dictionary).get("key", ""))
+				if _settings.has(key2):
+					_seg_select(e, String(_settings[key2]))
+
+
+func _seg_select(seg: Dictionary, val: String) -> void:
+	var bts := sc.children(seg)
+	var on_s := {}
+	var off_s := {}
+	for b: Dictionary in bts:
+		var pressed := String((b.get("attr", {}) as Dictionary).get("aria-pressed", "")) == "true"
+		if pressed and on_s.is_empty():
+			on_s = (b["s"] as Dictionary).duplicate()
+		elif not pressed and off_s.is_empty():
+			off_s = (b["s"] as Dictionary).duplicate()
+	for b2: Dictionary in bts:
+		var want := String((b2.get("data", {}) as Dictionary).get("val", "")) == val
+		if want and not on_s.is_empty():
+			b2["s"] = on_s.duplicate()
+		elif not want and not off_s.is_empty():
+			b2["s"] = off_s.duplicate()
 
 
 static func _fmt_setting(key: String, v: Variant) -> String:

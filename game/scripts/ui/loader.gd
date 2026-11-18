@@ -40,7 +40,8 @@ varying vec3 vO;
 void vertex() { vO = VERTEX; }
 void fragment() {
 	vec3 N = normalize(NORMAL); vec3 V = normalize(-VERTEX); vec3 Lr = normalize(uL);
-	if (!FRONT_FACING) N = -N;
+	// three.js flips back-facing normals (DoubleSide); here: every visible face of the closed gear faces the eye
+	if (dot(N, V) < 0.0) N = -N;
 	float ndl = dot(N, Lr);
 	float d = ndl > 0.55 ? 1.0 : ndl > 0.05 ? 0.6 : 0.28;
 	vec3 c = mix(uDeep, uBase, d);
@@ -119,7 +120,6 @@ func show_loader(d: Dictionary = {}) -> void:
 	cv["custom"] = true
 	sc.dom.set_doc(sc.dom.els)
 	sc.set_text(sc.q("b", sc.q(".ldr-lv")), "%02d" % int(d.get("level", 1)), "left")
-	sc.reflow_row(sc.q(".ldr-lv"), "centre")
 	sc.set_text(sc.q(".ldr-name"), String(d.get("name", "")).to_upper() if true else "", "centre")
 	var line := sc.q(".ldr-line")
 	sc.hide_el(line, String(d.get("line", "")) == "")
@@ -355,11 +355,21 @@ static func _gear_mesh(n: int, rp: float, depth: float, spokes: int, hub: float)
 				st.set_normal(Vector3(0, 0, -1))
 				st.add_vertex(Vector3(v2.x, v2.y, z0))
 	# side walls (flat normals per segment)
-	for ring: PackedVector2Array in [outer] + holes:
+	var rings: Array = [outer] + holes
+	for ri in rings.size():
+		var ring: PackedVector2Array = rings[ri]
+		var cen := Vector2.ZERO
+		for v0 in ring:
+			cen += v0
+		cen /= ring.size()
 		for i in ring.size():
 			var p := ring[i]
 			var q := ring[(i + 1) % ring.size()]
 			var nrm := Vector3(q.y - p.y, -(q.x - p.x), 0).normalized()
+			# the outline's walls face out, a hole's walls face into the hole
+			var away := Vector2(nrm.x, nrm.y).dot((p + q) * 0.5 - (Vector2.ZERO if ri == 0 else cen))
+			if (ri == 0 and away < 0.0) or (ri > 0 and away > 0.0):
+				nrm = -nrm
 			var quad := [Vector3(p.x, p.y, z0), Vector3(q.x, q.y, z0), Vector3(q.x, q.y, z1), Vector3(p.x, p.y, z1)]
 			for idx: int in [0, 1, 2, 0, 2, 3]:
 				st.set_normal(nrm)
