@@ -1,0 +1,44 @@
+# Images the capture scripts write that are left out of reference/shots/ (fnmatch patterns on <category>/<file>).
+# The scripts still produce them: point build_library.py at the raw folder with --all to keep everything.
+# VFX: the strips carry the in-between frames; only the key frames are kept as full 1280x720 images.
+vfx/muzzle-smg-f2.jpg
+vfx/tracer-rifle-f1.jpg
+vfx/tracer-rifle-f3.jpg
+vfx/muzzle-shotgun-f4.jpg
+vfx/impact-robot-f2.jpg
+vfx/impact-robot-f9.jpg
+vfx/impact-world-f3.jpg
+vfx/death-crawler-f24.jpg
+vfx/death-pair-f23.jpg
+vfx/death-drone-f3.jpg
+vfx/death-drone-f40.jpg
+vfx/explosion-f2.jpg
+vfx/explosion-f30.jpg
+vfx/explosion-f55.jpg
+vfx/grenade-hand.jpg
+vfx/grenade-ground.jpg
+vfx/grenade-blast-f3.jpg
+vfx/grenade-blast-f20.jpg
+vfx/rocket-f14.jpg
+vfx/rocket-blast-f3.jpg
+vfx/rocket-blast-f24.jpg
+vfx/skill-chain-lightning-f6.jpg
+# the enemy is too far / hidden behind cover in these; the enemies/<type>-strip.jpg strips show enemy fire better
+vfx/enemyfire-*.jpg
+# enemies: the three 2.8 m views are kept as one cropped turnaround image per type (<type>-turnaround.jpg)
+enemies/*-close-front.jpg
+enemies/*-close-34.jpg
+enemies/*-close-back.jpg
+# viewmodel: slide is kept for the rifle and the pistol; all tiers of every gun are in fieldkit/thumbs/
+viewmodel/buzz-slide30-slide.jpg
+viewmodel/scrapper-slide30-slide.jpg
+viewmodel/needle-slide30-slide.jpg
+viewmodel/hothead-slide30-slide.jpg
+viewmodel/pip-idle-green.jpg
+viewmodel/pip-idle-blue.jpg
+viewmodel/pip-idle-purple.jpg
+# field kit at 1920x1080: the three tabs and the gun card are kept
+fieldkit/inventory-worn-shield-card-1920x1080.jpg
+fieldkit/item-card-epic-mag-1920x1080.jpg
+fieldkit/item-card-epic-mag-crop-1920x1080.jpg
+fieldkit/item-card-legendary-vest-1920x1080.jpg

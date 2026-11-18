@@ -93,6 +93,12 @@ func _build_model() -> void:
 			src.remove_child(c)
 			model.add_child(c)
 	src.queue_free()
+	# Inkbolt look (ai.js AI.mat / AI.lightMat): surface light model 'actor', robot ink set; *_Light parts are emissive.
+	var lights: Array = []
+	for lm in model.find_children("*", "MeshInstance3D", true, false):
+		if String(lm.name).ends_with("_Light"):
+			lights.append(String(lm.name))
+	InkLook.convert(model, "actor", {"family": "bots", "light_names": lights})
 	# Normalise height to the collision capsule.
 	var box := AABB()
 	var first := true

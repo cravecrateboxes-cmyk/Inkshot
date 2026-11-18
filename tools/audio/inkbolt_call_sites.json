@@ -1,0 +1,1681 @@
+{
+ "source": "Inkbolt Source/src, every place that touches IB.Audio (wrappers: ai.js:44 play, boom.js:52 / jets.js:38 / troops.js:31 / projectiles.js:183 sfx, gear.js:56 play = Gear.play, ui/gear.js:20 sfx)",
+ "sites": [
+  {
+   "file": "src/game/game.js",
+   "line": 84,
+   "function": "firstGesture",
+   "events": [],
+   "js": "A.init(); A.setEnabled(G.settings.sfx); A.resume()",
+   "positional": false,
+   "when": "First key / click / touch: the browser only lets audio start on a gesture. Builds the buffers, applies the saved switch.",
+   "godot": "Sfx.init(); Sfx.set_enabled(settings.sfx) at boot"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 108,
+   "function": "G.applySettings",
+   "events": [],
+   "js": "A.setEnabled(s.sfx)",
+   "positional": false,
+   "when": "Settings are applied (load, or any change).",
+   "godot": "Sfx.set_enabled(settings.sfx)"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1209,
+   "function": "settings change handler",
+   "events": [],
+   "js": "firstGesture(); A.setEnabled(d.value)  (d.key === 'sfx')",
+   "positional": false,
+   "when": "The 'Sound effects' switch is flipped in the settings menu.",
+   "godot": "Sfx.set_enabled(value)"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1380,
+   "function": "playFrame",
+   "events": [],
+   "js": "A.listener = { x: p.x, z: p.z, yaw: p.yaw }",
+   "positional": false,
+   "when": "Every play frame after the camera is placed: listener = the PLAYER position and yaw (no recoil, no shake).",
+   "godot": "Sfx.set_listener(p.x, p.z, p.yaw)"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 321,
+   "function": "takeRackGun",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup'",
+   "positional": false,
+   "when": "Player takes a gun from the armory rack (after the toast).",
+   "godot": "Sfx.play(\"pickup\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 499,
+   "function": "takeWeapon",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup'",
+   "positional": false,
+   "when": "Player takes a melee weapon or the frag can from a weapon stand.",
+   "godot": "Sfx.play(\"pickup\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 513,
+   "function": "takeWeapon",
+   "events": [
+    "pickup",
+    "draw"
+   ],
+   "js": "'pickup' then 'draw' (two calls, same frame)",
+   "positional": false,
+   "when": "Player takes a gun from a weapon stand; it is equipped at once (W.equip also plays 'draw': weapons.js:402).",
+   "godot": "Sfx.play(\"pickup\"); Sfx.play(\"draw\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 606,
+   "function": "addXp",
+   "events": [
+    "hatch"
+   ],
+   "js": "'hatch'",
+   "positional": false,
+   "when": "Level up while in play mode (with the LEVEL UP toast).",
+   "godot": "Sfx.play(\"hatch\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 633,
+   "function": "G.openMenu",
+   "events": [
+    "ui"
+   ],
+   "js": "'ui'",
+   "positional": false,
+   "when": "Tab menu (field kit) opens from play.",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 641,
+   "function": "G.closeMenu",
+   "events": [
+    "uiBack"
+   ],
+   "js": "'uiBack'",
+   "positional": false,
+   "when": "Tab menu closes back to play.",
+   "godot": "Sfx.play(\"uiBack\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 723,
+   "function": "startZone",
+   "events": [
+    "gateShut"
+   ],
+   "js": "'gateShut', { pos: z.entryGate, gain: 0.9 }",
+   "positional": true,
+   "when": "Player enters zone i > 0: the entry gate behind them shuts.",
+   "godot": "Sfx.play(\"gateShut\", {\"pos\": gate_pos, \"gain\": 0.9})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 777,
+   "function": "updateZones",
+   "events": [
+    "hop"
+   ],
+   "js": "'hop', { pos: e }",
+   "positional": true,
+   "when": "A queued robot spawns (hops out of its spawn can): once per robot, at the spawn point.",
+   "godot": "Sfx.play(\"hop\", {\"pos\": spawn_pos})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 819,
+   "function": "clearZone",
+   "events": [
+    "gate"
+   ],
+   "js": "'gate', { pos: z.exitGate }",
+   "positional": true,
+   "when": "Zone cleared: the exit gate rolls open.",
+   "godot": "Sfx.play(\"gate\", {\"pos\": gate_pos})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 903,
+   "function": "levelComplete",
+   "events": [
+    "hatch"
+   ],
+   "js": "'hatch'",
+   "positional": false,
+   "when": "Level complete (results screen comes up).",
+   "godot": "Sfx.play(\"hatch\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1003,
+   "function": "updatePickups",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup'",
+   "positional": false,
+   "when": "Player walks over a health or ammo pickup and takes it (not when full).",
+   "godot": "Sfx.play(\"pickup\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1050,
+   "function": "shoot",
+   "events": [
+    "core",
+    "hit"
+   ],
+   "js": "zone !== 'body' ? 'core' : 'hit'",
+   "positional": false,
+   "when": "A player bullet hits a robot that survives: 'core' for a weak-point hit (core / head), 'hit' for the body. One call per pellet that hits. A killing hit plays neither (onKill plays 'crunch').",
+   "godot": "Sfx.play(\"core\" if zone != \"body\" else \"hit\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1074,
+   "function": "onKill",
+   "events": [
+    "crunch"
+   ],
+   "js": "'crunch', { pos: r }",
+   "positional": true,
+   "when": "Any robot killed by the player (bullet, melee, shove, blast, skill).",
+   "godot": "Sfx.play(\"crunch\", {\"pos\": robot_pos})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1098,
+   "function": "collectGem",
+   "events": [],
+   "js": "A.gem(performance.now() / 1000)",
+   "positional": false,
+   "when": "Each gem collected. Pitch climbs a semitone per gem inside 0.5 s, cap +6 (the logic is in A.gem).",
+   "godot": "Sfx.gem()"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1108,
+   "function": "G.hurt",
+   "events": [
+    "boom",
+    "boltHit",
+    "bite"
+   ],
+   "js": "robot.proj ? (robot.type === 'bomber' ? 'boom' : 'boltHit') : 'bite', { pos: robot }",
+   "positional": true,
+   "when": "The player takes damage from a robot (also when a shield soaks it all): projectile from a bomber = 'boom', other projectile = 'boltHit', melee = 'bite'. At the attacker's position.",
+   "godot": "Sfx.play(name, {\"pos\": attacker_pos})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1108,
+   "function": "G.hurt",
+   "events": [
+    "hurt"
+   ],
+   "js": "'hurt', { gain: 0.8 }  (only if through > 0)",
+   "positional": false,
+   "when": "Same moment, only when some damage got past the shield to health.",
+   "godot": "Sfx.play(\"hurt\", {\"gain\": 0.8})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1437,
+   "function": "footFx.slide",
+   "events": [
+    "shove"
+   ],
+   "js": "'shove', { pitch: 0.65, gain: 1.2 }",
+   "positional": false,
+   "when": "Player starts a slide (player.js:116).",
+   "godot": "Sfx.play(\"shove\", {\"pitch\": 0.65, \"gain\": 1.2})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1438,
+   "function": "footFx.jump",
+   "events": [
+    "step"
+   ],
+   "js": "'step', { gain: 1.4 }",
+   "positional": false,
+   "when": "Player jumps (player.js:154).",
+   "godot": "Sfx.play(\"step\", {\"gain\": 1.4})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1439,
+   "function": "footFx.land",
+   "events": [
+    "land"
+   ],
+   "js": "'land', { gain: Math.min(1, 0.4 + fell * 0.3) }",
+   "positional": false,
+   "when": "Player lands; fell = fall height in metres (player.js:187).",
+   "godot": "Sfx.play(\"land\", {\"gain\": minf(1.0, 0.4 + fell * 0.3)})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1440,
+   "function": "footFx.step",
+   "events": [
+    "step"
+   ],
+   "js": "'step', { gain: spr ? 1.2 : 0.9, pitch: 0.9 + Math.random() * 0.2 }",
+   "positional": false,
+   "when": "Footstep: every time floor(bobT / PI) changes while walking on the ground (player.js:197); spr = sprinting.",
+   "godot": "Sfx.play(\"step\", {\"gain\": 1.2 if sprinting else 0.9, \"pitch\": 0.9 + randf() * 0.2})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1444,
+   "function": "doShove",
+   "events": [
+    "shove"
+   ],
+   "js": "'shove'",
+   "positional": false,
+   "when": "Player shoves (the no-weapon melee), every time.",
+   "godot": "Sfx.play(\"shove\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1453,
+   "function": "doShove",
+   "events": [
+    "hit"
+   ],
+   "js": "'hit'",
+   "positional": false,
+   "when": "The shove connected with at least one robot (same frame, with hit-stop 0.035 s).",
+   "godot": "Sfx.play(\"hit\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1497,
+   "function": "meleeHit",
+   "events": [
+    "hit"
+   ],
+   "js": "'hit', { pitch: def.id === 'eaxe' ? 0.7 : 1 }",
+   "positional": false,
+   "when": "A melee swing landed on at least one robot (once per swing hit frame).",
+   "godot": "Sfx.play(\"hit\", {\"pitch\": 0.7 if id == \"eaxe\" else 1.0})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1498,
+   "function": "meleeHit",
+   "events": [
+    "boltHit"
+   ],
+   "js": "'boltHit'  (only def.id === 'eaxe')",
+   "positional": false,
+   "when": "Same moment, Voltaxe only: the electric crack on top.",
+   "godot": "Sfx.play(\"boltHit\")"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1509,
+   "function": "meleeHit",
+   "events": [
+    "hit"
+   ],
+   "js": "'hit', { pitch: 0.6, gain: 0.6 }",
+   "positional": false,
+   "when": "A melee swing hit no robot but hit the world (wall, canister, door) on its first hit frame.",
+   "godot": "Sfx.play(\"hit\", {\"pitch\": 0.6, \"gain\": 0.6})"
+  },
+  {
+   "file": "src/game/game.js",
+   "line": 1542,
+   "function": "cycleMelee",
+   "events": [
+    "draw"
+   ],
+   "js": "'draw'",
+   "positional": false,
+   "when": "Player cycles to the next melee weapon (with the 'Melee: ...' toast).",
+   "godot": "Sfx.play(\"draw\")"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 402,
+   "function": "W.equip",
+   "events": [
+    "draw"
+   ],
+   "js": "'draw'",
+   "positional": false,
+   "when": "Any weapon equip / swap (instant or animated), once per equip.",
+   "godot": "Sfx.play(\"draw\")"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 419,
+   "function": "W.reload",
+   "events": [
+    "magIn",
+    "magOut"
+   ],
+   "js": "g.def.reloadPerShell ? 'magIn' : 'magOut', g.def.reloadPerShell ? { pitch: 1.3, gain: 0.7 } : undefined",
+   "positional": false,
+   "when": "Reload starts. Magazine guns: 'magOut'. Shell-by-shell guns (shotguns): 'magIn' at pitch 1.3, gain 0.7.",
+   "godot": "Sfx.play(\"magOut\")  /  Sfx.play(\"magIn\", {\"pitch\": 1.3, \"gain\": 0.7})"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 445,
+   "function": "W.meleeStart",
+   "events": [
+    "shove"
+   ],
+   "js": "'shove', { pitch: id === 'eaxe' ? 0.7 : id === 'dagger' ? 1.35 : 1.05, gain: 1.1 }",
+   "positional": false,
+   "when": "A melee swing starts (the whoosh).",
+   "godot": "Sfx.play(\"shove\", {\"pitch\": p, \"gain\": 1.1})"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 481,
+   "function": "throwUpdate",
+   "events": [
+    "shove"
+   ],
+   "js": "'shove', { pitch: 1.4, gain: 0.8 }",
+   "positional": false,
+   "when": "Frag can leaves the hand (throw time reaches THROW_RELEASE).",
+   "godot": "Sfx.play(\"shove\", {\"pitch\": 1.4, \"gain\": 0.8})"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 552,
+   "function": "W.update (reload, per shell)",
+   "events": [
+    "magIn"
+   ],
+   "js": "'magIn', { pitch: 1.3, gain: 0.7 }",
+   "positional": false,
+   "when": "Shell-by-shell reload: each shell goes in (s.t >= s.reloadT).",
+   "godot": "Sfx.play(\"magIn\", {\"pitch\": 1.3, \"gain\": 0.7})"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 555,
+   "function": "W.update (reload, per shell)",
+   "events": [
+    "slide"
+   ],
+   "js": "'slide'",
+   "positional": false,
+   "when": "Shell-by-shell reload ends (tube full or reserve empty).",
+   "godot": "Sfx.play(\"slide\")"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 559,
+   "function": "W.update (reload)",
+   "events": [
+    "magIn"
+   ],
+   "js": "'magIn'",
+   "positional": false,
+   "when": "Magazine reload reaches 55 % of its time (once per reload).",
+   "godot": "Sfx.play(\"magIn\")"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 564,
+   "function": "W.update (reload)",
+   "events": [
+    "slide"
+   ],
+   "js": "'slide'",
+   "positional": false,
+   "when": "Magazine reload finishes.",
+   "godot": "Sfx.play(\"slide\")"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 574,
+   "function": "W.update (trigger)",
+   "events": [
+    "dry"
+   ],
+   "js": "'dry'  (only if inp.firePressed)",
+   "positional": false,
+   "when": "Trigger pressed (not held) with an empty magazine; the reload then starts.",
+   "godot": "Sfx.play(\"dry\")"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 620,
+   "function": "fire",
+   "events": [
+    "pip",
+    "buzz",
+    "gun",
+    "rocket"
+   ],
+   "js": "snd[0], { pitch: snd[1] * feel.pitch * (1 + (Math.random() * 0.08 - 0.04)), gain: feel.gain }   snd = FIRE_SND[d.id] || FIRE_SND[d.cls] || ['gun', 1]; feel = GunSkins.feel(tier)",
+   "positional": false,
+   "when": "Every shot of every gun (one call per trigger pull / burst round / pellet volley, launchers included).",
+   "godot": "Sfx.fire(weapon_id, cls, InkGunSkins.feel(tier))"
+  },
+  {
+   "file": "src/game/weapons.js",
+   "line": 621,
+   "function": "fire",
+   "events": [
+    "pip"
+   ],
+   "js": "'pip', { pitch: 1.9 + Math.random() * 0.1, gain: feel.ring }  (only if feel.ring: purple 0.16, orange 0.22)",
+   "positional": false,
+   "when": "Same shot, Epic and Legendary guns: a bright ring on top.",
+   "godot": "(inside Sfx.fire)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 400,
+   "function": "updateCans",
+   "events": [
+    "clank"
+   ],
+   "js": "'clank', { pos: c, gain: 0.35 }",
+   "positional": true,
+   "when": "A spawn can's lid slams shut hard (lid speed below -2.5).",
+   "godot": "Sfx.play(\"clank\", {\"pos\": can_pos, \"gain\": 0.35})"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 563,
+   "function": "AI.makeRogue",
+   "events": [
+    "clank"
+   ],
+   "js": "play('clank', r, 0.9)",
+   "positional": true,
+   "when": "A robot is turned into a Handy Helper (the CLANG! word).",
+   "godot": "Sfx.at(\"clank\", robot_pos, 0.9)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 658,
+   "function": "fireFrom",
+   "events": [
+    "bolt"
+   ],
+   "js": "play('bolt', r, 0.8)",
+   "positional": true,
+   "when": "A robot fires a bolt (Gunner, Drone, any robot using fireFrom).",
+   "godot": "Sfx.at(\"bolt\", robot_pos, 0.8)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 747,
+   "function": "thinkBomber",
+   "events": [
+    "fuse"
+   ],
+   "js": "play('fuse', r)",
+   "positional": true,
+   "when": "A Bomber in reach lights its fuse (enters windup).",
+   "godot": "Sfx.at(\"fuse\", robot_pos)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 840,
+   "function": "thinkGunner",
+   "events": [
+    "servo"
+   ],
+   "js": "play('servo', r, 0.5)",
+   "positional": true,
+   "when": "A Gunner starts its windup to fire.",
+   "godot": "Sfx.at(\"servo\", robot_pos, 0.5)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 884,
+   "function": "thinkDrone",
+   "events": [
+    "rotor"
+   ],
+   "js": "play('rotor', r, 0.7)",
+   "positional": true,
+   "when": "A Drone starts its windup to fire.",
+   "godot": "Sfx.at(\"rotor\", robot_pos, 0.7)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 934,
+   "function": "hurtTarget",
+   "events": [
+    "bite"
+   ],
+   "js": "play('bite', t, 0.7)",
+   "positional": true,
+   "when": "A robot hits another robot in a robot fight (rogue helpers); at the victim.",
+   "godot": "Sfx.at(\"bite\", victim_pos, 0.7)"
+  },
+  {
+   "file": "src/game/ai.js",
+   "line": 1118,
+   "function": "AI.update (spawn)",
+   "events": [
+    "land"
+   ],
+   "js": "play('land', r, 0.5)",
+   "positional": true,
+   "when": "A ground robot lands after hopping out of its spawn can.",
+   "godot": "Sfx.at(\"land\", robot_pos, 0.5)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 73,
+   "function": "onDamage (Soldier)",
+   "events": [
+    "boltHit"
+   ],
+   "js": "sfx('boltHit', r, 0.9, 0.6)",
+   "positional": true,
+   "when": "A Soldier's shield cell breaks.",
+   "godot": "Sfx.at(\"boltHit\", pos, 0.9, 0.6)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 170,
+   "function": "thinkSoldier",
+   "events": [
+    "servo"
+   ],
+   "js": "K.play('servo', r, 0.6)",
+   "positional": true,
+   "when": "Soldier starts a melee windup.",
+   "godot": "Sfx.at(\"servo\", pos, 0.6)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 172,
+   "function": "thinkSoldier",
+   "events": [
+    "clank"
+   ],
+   "js": "K.play('clank', r, 0.8)",
+   "positional": true,
+   "when": "Soldier starts a grenade windup (pulls the can).",
+   "godot": "Sfx.at(\"clank\", pos, 0.8)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 173,
+   "function": "thinkSoldier",
+   "events": [
+    "clank",
+    "servo"
+   ],
+   "js": "K.play(GL || RL ? 'clank' : 'servo', r, 0.45)",
+   "positional": true,
+   "when": "Soldier starts a fire windup: 'clank' for grenade-launcher / rocket troops, 'servo' for riflemen.",
+   "godot": "Sfx.at(name, pos, 0.45)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 182,
+   "function": "thinkSoldier",
+   "events": [
+    "shove"
+   ],
+   "js": "K.play('shove', r, 0.9)",
+   "positional": true,
+   "when": "Soldier's melee windup ends: the swing starts.",
+   "godot": "Sfx.at(\"shove\", pos, 0.9)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 218,
+   "function": "thinkSoldier",
+   "events": [
+    "clank"
+   ],
+   "js": "K.play('clank', r, 1)",
+   "positional": true,
+   "when": "Soldier's melee swing hits the player (WHAM!).",
+   "godot": "Sfx.at(\"clank\", pos, 1.0)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 317,
+   "function": "fireRound",
+   "events": [
+    "gun"
+   ],
+   "js": "sfx('gun', r, 0.45, 1.25 + Math.random() * 0.15)",
+   "positional": true,
+   "when": "A trooper fires one rifle round.",
+   "godot": "Sfx.at(\"gun\", pos, 0.45, 1.25 + randf() * 0.15)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 350,
+   "function": "throwNade",
+   "events": [
+    "shove"
+   ],
+   "js": "K.play('shove', r, 0.7)",
+   "positional": true,
+   "when": "A trooper throws a grenade.",
+   "godot": "Sfx.at(\"shove\", pos, 0.7)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 373,
+   "function": "launchShell",
+   "events": [
+    "gun"
+   ],
+   "js": "sfx('gun', r, 0.7, 0.55)",
+   "positional": true,
+   "when": "A Grenadier launches a shell.",
+   "godot": "Sfx.at(\"gun\", pos, 0.7, 0.55)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 383,
+   "function": "bounce (enemy grenade)",
+   "events": [
+    "step"
+   ],
+   "js": "sfx('step', g, Math.min(1, Math.abs(vn) / 6), 1.7)",
+   "positional": true,
+   "when": "An enemy grenade / shell bounces with normal speed above 1.5 m/s.",
+   "godot": "Sfx.at(\"step\", pos, minf(1.0, absf(vn) / 6.0), 1.7)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 496,
+   "function": "bladeHit",
+   "events": [
+    "slash"
+   ],
+   "js": "sfx('slash', r, 1)",
+   "positional": true,
+   "when": "A Blade Bot's dash or spin cuts the player.",
+   "godot": "Sfx.at(\"slash\", pos, 1.0)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 511,
+   "function": "thinkBlader",
+   "events": [
+    "spinup"
+   ],
+   "js": "sfx('spinup', r, 0.6, 1.6)",
+   "positional": true,
+   "when": "Blade Bot starts its close spin attack windup.",
+   "godot": "Sfx.at(\"spinup\", pos, 0.6, 1.6)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 513,
+   "function": "thinkBlader",
+   "events": [
+    "spinup"
+   ],
+   "js": "sfx('spinup', r, 0.9, 1)",
+   "positional": true,
+   "when": "Blade Bot starts its dash windup.",
+   "godot": "Sfx.at(\"spinup\", pos, 0.9, 1.0)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 535,
+   "function": "thinkBlader (attack)",
+   "events": [
+    "swish"
+   ],
+   "js": "sfx('swish', r, 0.55, 0.9 + Math.random() * 0.3)",
+   "positional": true,
+   "when": "Blade Bot attacking: every 0.11 s while the blades spin (r.swishT timer).",
+   "godot": "Sfx.at(\"swish\", pos, 0.55, 0.9 + randf() * 0.3)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 591,
+   "function": "thinkKusari",
+   "events": [
+    "spinup"
+   ],
+   "js": "sfx('spinup', r, 0.8, 1.3)",
+   "positional": true,
+   "when": "Kusari bot starts whirling its chain (windup).",
+   "godot": "Sfx.at(\"spinup\", pos, 0.8, 1.3)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 612,
+   "function": "thinkKusari (whirl)",
+   "events": [
+    "slash"
+   ],
+   "js": "sfx('slash', p, 0.5, 1.3)",
+   "positional": true,
+   "when": "The whirling chain ticks damage on the player (every kusariTick 0.4 s in range); at the player.",
+   "godot": "Sfx.at(\"slash\", player_pos, 0.5, 1.3)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 614,
+   "function": "thinkKusari (whirl)",
+   "events": [
+    "spinup"
+   ],
+   "js": "sfx('spinup', r, 0.7, 2)",
+   "positional": true,
+   "when": "Whirl time is up: the tell before the throw.",
+   "godot": "Sfx.at(\"spinup\", pos, 0.7, 2.0)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 630,
+   "function": "thinkKusari (tell)",
+   "events": [
+    "slash"
+   ],
+   "js": "sfx('slash', r, 1, 0.8)",
+   "positional": true,
+   "when": "The sickle is thrown.",
+   "godot": "Sfx.at(\"slash\", pos, 1.0, 0.8)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 650,
+   "function": "tickKusari",
+   "events": [
+    "swish"
+   ],
+   "js": "sfx('swish', r, 0.5, 0.7 + Math.random() * 0.2)",
+   "positional": true,
+   "when": "While the chain whirls: every PI / max(4, r.kangV) seconds.",
+   "godot": "Sfx.at(\"swish\", pos, 0.5, 0.7 + randf() * 0.2)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 660,
+   "function": "tickKusari",
+   "events": [
+    "slash"
+   ],
+   "js": "sfx('slash', p, 1, 1.1)",
+   "positional": true,
+   "when": "The thrown sickle hits the player (SHNK!); at the player.",
+   "godot": "Sfx.at(\"slash\", player_pos, 1.0, 1.1)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 665,
+   "function": "tickKusari",
+   "events": [
+    "clank"
+   ],
+   "js": "sfx('clank', r.ks, 0.8)",
+   "positional": true,
+   "when": "The thrown sickle hits a wall or the floor; at the sickle.",
+   "godot": "Sfx.at(\"clank\", sickle_pos, 0.8)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 783,
+   "function": "thinkHawk",
+   "events": [
+    "rotor"
+   ],
+   "js": "K.play('rotor', r, 0.7)",
+   "positional": true,
+   "when": "A Hawk starts its windup to fire.",
+   "godot": "Sfx.at(\"rotor\", pos, 0.7)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 914,
+   "function": "updateShock",
+   "events": [
+    "boltHit"
+   ],
+   "js": "sfx('boltHit', p, 0.4, 1.6)",
+   "positional": true,
+   "when": "Shock damage-over-time ticks on the player (every 0.4 s); at the player.",
+   "godot": "Sfx.at(\"boltHit\", player_pos, 0.4, 1.6)"
+  },
+  {
+   "file": "src/game/troops.js",
+   "line": 924,
+   "function": "updateAcid",
+   "events": [
+    "hit"
+   ],
+   "js": "sfx('hit', p, 0.3, 0.7)",
+   "positional": true,
+   "when": "Acid damage-over-time ticks on the player (every 0.5 s); at the player.",
+   "godot": "Sfx.at(\"hit\", player_pos, 0.3, 0.7)"
+  },
+  {
+   "file": "src/game/jets.js",
+   "line": 187,
+   "function": "startDash",
+   "events": [
+    "rotor"
+   ],
+   "js": "K.play('rotor', r, 0.9)",
+   "positional": true,
+   "when": "Jet Trooper starts a dash.",
+   "godot": "Sfx.at(\"rotor\", pos, 0.9)"
+  },
+  {
+   "file": "src/game/jets.js",
+   "line": 221,
+   "function": "thinkJet (rise)",
+   "events": [
+    "servo"
+   ],
+   "js": "K.play('servo', r, 0.8)",
+   "positional": true,
+   "when": "Jet Trooper finishes rising and starts its rocket-volley windup (lock-on).",
+   "godot": "Sfx.at(\"servo\", pos, 0.8)"
+  },
+  {
+   "file": "src/game/jets.js",
+   "line": 234,
+   "function": "thinkJet",
+   "events": [
+    "servo"
+   ],
+   "js": "K.play('servo', r, 0.5)",
+   "positional": true,
+   "when": "Jet Trooper starts its gun windup.",
+   "godot": "Sfx.at(\"servo\", pos, 0.5)"
+  },
+  {
+   "file": "src/game/jets.js",
+   "line": 244,
+   "function": "thinkJet (volley windup)",
+   "events": [
+    "lock"
+   ],
+   "js": "sfx('lock', r, 0.9, 0.85 + 0.5 * r.lockK)",
+   "positional": true,
+   "when": "Lock-on beeps while the volley locks: interval 0.24 - 0.17 * lockK seconds, pitch rising with lockK (0..1).",
+   "godot": "Sfx.at(\"lock\", pos, 0.9, 0.85 + 0.5 * lock_k)"
+  },
+  {
+   "file": "src/game/jets.js",
+   "line": 252,
+   "function": "thinkJet (volley windup)",
+   "events": [
+    "lock"
+   ],
+   "js": "sfx('lock', r, 1, 1.6)",
+   "positional": true,
+   "when": "Lock complete: the final high beep as the volley starts.",
+   "godot": "Sfx.at(\"lock\", pos, 1.0, 1.6)"
+  },
+  {
+   "file": "src/game/jets.js",
+   "line": 411,
+   "function": "ER.fire",
+   "events": [
+    "missile",
+    "rocket"
+   ],
+   "js": "sfx(o.sound || 'missile', { x: x, z: z }, 0.75, 1.1 + Math.random() * 0.2)   o.sound: 'missile' (homing, troops.js:285) or 'rocket' (troops.js:290), default 'missile'",
+   "positional": true,
+   "when": "Every enemy rocket fired (Jet Trooper volley, Rocket Soldier); at the muzzle.",
+   "godot": "Sfx.at(name, muzzle_pos, 0.75, 1.1 + randf() * 0.2)"
+  },
+  {
+   "file": "src/game/projectiles.js",
+   "line": 193,
+   "function": "detonate",
+   "events": [
+    "boom"
+   ],
+   "js": "sfx('boom', x, z, 1)",
+   "positional": true,
+   "when": "A bomb / grenade / shell detonates (Bomber blast, frag can, enemy grenade).",
+   "godot": "Sfx.at(\"boom\", pos, 1.0)"
+  },
+  {
+   "file": "src/game/projectiles.js",
+   "line": 255,
+   "function": "hitRobot",
+   "events": [
+    "boltHit"
+   ],
+   "js": "sfx('boltHit', nx, nz, 0.5)",
+   "positional": true,
+   "when": "An enemy bolt hits a robot (robot fights).",
+   "godot": "Sfx.at(\"boltHit\", pos, 0.5)"
+  },
+  {
+   "file": "src/game/projectiles.js",
+   "line": 282,
+   "function": "Pj.update",
+   "events": [
+    "boltHit"
+   ],
+   "js": "sfx('boltHit', nx, nz, 0.9)",
+   "positional": true,
+   "when": "An enemy bolt hits the player (G.hurt also plays its own sound: game.js:1108).",
+   "godot": "Sfx.at(\"boltHit\", pos, 0.9)"
+  },
+  {
+   "file": "src/game/projectiles.js",
+   "line": 303,
+   "function": "Pj.update",
+   "events": [
+    "boltHit"
+   ],
+   "js": "sfx('boltHit', hx, hz, 0.45)",
+   "positional": true,
+   "when": "An enemy bolt hits the world (wall, canister, door).",
+   "godot": "Sfx.at(\"boltHit\", pos, 0.45)"
+  },
+  {
+   "file": "src/game/boom.js",
+   "line": 566,
+   "function": "explode",
+   "events": [
+    "boom"
+   ],
+   "js": "sfx('boom', x, z, f.sound * 0.55, 1.25 - 0.15 * S)   S = f.S * sMul; f.sound / f.S per flavour: crawler 0.6/1.0, gunner 0.75/1.32, drone 0.8/1.18, soldier 0.8/1.4, blader 0.75/1.2, grenadier 0.8/1.4, mech 0.85/1.4, hawk 0.85/1.25, jet 0.95/1.5, rocketeer 0.8/1.4, pop 0.25/0.48, big 1/1.6; sound 0 (silent here): bomber, soldierHelm, bladerWpn, blast, canister, chain",
+   "positional": true,
+   "when": "A robot's death explosion (and scrap-chain pops, flavour 'pop'), by flavour. Flavours with sound 0 get their bang from elsewhere (projectiles.js detonate, skillfx chainReaction).",
+   "godot": "Sfx.at(\"boom\", pos, f_sound * 0.55, 1.25 - 0.15 * S)"
+  },
+  {
+   "file": "src/game/boom.js",
+   "line": 611,
+   "function": "firework",
+   "events": [
+    "boom"
+   ],
+   "js": "sfx('boom', x, z, 0.3, 1.7)",
+   "positional": true,
+   "when": "Each firework burst (queued by boom.js:870, 0.1 s + k * 0.16..0.28 s apart).",
+   "godot": "Sfx.at(\"boom\", pos, 0.3, 1.7)"
+  },
+  {
+   "file": "src/game/boom.js",
+   "line": 823,
+   "function": "B.shatter",
+   "events": [
+    "crunch",
+    "boom"
+   ],
+   "js": "sfx(glass ? 'crunch' : 'boom', x, z, glass ? 0.9 : 0.55, glass ? 1.6 : 1.5)",
+   "positional": true,
+   "when": "A breakable door / pane bursts (doors.js:88): glass = 'crunch' 0.9 @1.6, others = 'boom' 0.55 @1.5.",
+   "godot": "Sfx.at(name, pos, gain, pitch)"
+  },
+  {
+   "file": "src/game/boom.js",
+   "line": 824,
+   "function": "B.shatter",
+   "events": [
+    "crunch"
+   ],
+   "js": "sfx('crunch', x, z, 0.8, 0.8)  (only if !glass)",
+   "positional": true,
+   "when": "Same moment, non-glass doors: a low crunch under the boom.",
+   "godot": "Sfx.at(\"crunch\", pos, 0.8, 0.8)"
+  },
+  {
+   "file": "src/game/boom.js",
+   "line": 970,
+   "function": "lightCan",
+   "events": [
+    "fuse"
+   ],
+   "js": "sfx('fuse', c.x, c.z, 0.8, 1.25)",
+   "positional": true,
+   "when": "An explosive canister's fuse is lit (first time only).",
+   "godot": "Sfx.at(\"fuse\", pos, 0.8, 1.25)"
+  },
+  {
+   "file": "src/game/doors.js",
+   "line": 103,
+   "function": "damage",
+   "events": [
+    "crunch",
+    "boltHit"
+   ],
+   "js": "rec.kind === 'glass' ? 'crunch' : 'boltHit', { pos: { x: rec.x, z: rec.z }, gain: 0.7, pitch: rec.kind === 'glass' ? 1.8 : 0.7 }",
+   "positional": true,
+   "when": "A breakable door drops to its next damage state (2/3 and 1/3 health), not when it bursts.",
+   "godot": "Sfx.at(name, pos, 0.7, 1.8 if glass else 0.7)"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 175,
+   "function": "L.torpedo",
+   "events": [
+    "missile"
+   ],
+   "js": "'missile', { pitch: 1.25, gain: 0.5 }",
+   "positional": false,
+   "when": "Torpedo skill: the last round of a magazine leaves as a torpedo.",
+   "godot": "Sfx.play(\"missile\", {\"pitch\": 1.25, \"gain\": 0.5})"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 281,
+   "function": "blast",
+   "events": [
+    "boom"
+   ],
+   "js": "'boom', { pos: { x: x, z: z }, gain: small ? 0.55 : def.launcher === 'homing' ? 0.7 : 1, pitch: small ? 1.4 : def.launcher === 'homing' ? 1.2 : 1 }",
+   "positional": true,
+   "when": "A player rocket / missile / torpedo explodes.",
+   "godot": "Sfx.at(\"boom\", pos, gain, pitch)"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 302,
+   "function": "blast (shock)",
+   "events": [
+    "zap"
+   ],
+   "js": "'zap', { pos: { x: x, z: z } }",
+   "positional": true,
+   "when": "A shock-element rocket blast (after its arcs).",
+   "godot": "Sfx.at(\"zap\", pos)"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 307,
+   "function": "blast (acid)",
+   "events": [
+    "sizzle"
+   ],
+   "js": "'sizzle', { pos: { x: x, z: z } }",
+   "positional": true,
+   "when": "An acid-element rocket blast.",
+   "godot": "Sfx.at(\"sizzle\", pos)"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 331,
+   "function": "L.update (salvo)",
+   "events": [
+    "missile"
+   ],
+   "js": "'missile', { pitch: 0.9 + Math.random() * 0.25, gain: 0.7 }",
+   "positional": false,
+   "when": "Each Murmur salvo missile as it leaves the tube (queued in L.salvo with a delay each).",
+   "godot": "Sfx.play(\"missile\", {\"pitch\": 0.9 + randf() * 0.25, \"gain\": 0.7})"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 402,
+   "function": "showLocks",
+   "events": [
+    "lock"
+   ],
+   "js": "setTimeout(function () { IB.Audio.play('lock', { gain: 0.6 }); }, i * 40)",
+   "positional": false,
+   "when": "Murmur locks confirmed: one chirp per locked target, 40 ms apart (target i at i * 40 ms).",
+   "godot": "Sfx.play_later(i * 0.04, \"lock\", {\"gain\": 0.6})"
+  },
+  {
+   "file": "src/game/launchers.js",
+   "line": 462,
+   "function": "syncCrates",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup', { pitch: 0.8 }",
+   "positional": false,
+   "when": "Player takes rockets from a rocket crate.",
+   "godot": "Sfx.play(\"pickup\", {\"pitch\": 0.8})"
+  },
+  {
+   "file": "src/game/throwables.js",
+   "line": 45,
+   "function": "bounce",
+   "events": [
+    "step"
+   ],
+   "js": "'step', { pos: { x: g.x, z: g.z }, pitch: 1.8, gain: Math.min(1, Math.abs(vn) / 6) }",
+   "positional": true,
+   "when": "The player's frag can bounces with normal speed above 1.5 m/s.",
+   "godot": "Sfx.at(\"step\", pos, minf(1.0, absf(vn) / 6.0), 1.8)"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 263,
+   "function": "Gear.absorb",
+   "events": [
+    "shieldBreak",
+    "shieldHit"
+   ],
+   "js": "play(r.broke ? 'shieldBreak' : 'shieldHit', { gain: 0.9 })",
+   "positional": false,
+   "when": "The player's shield absorbs damage: 'shieldBreak' when this hit empties it, else 'shieldHit'.",
+   "godot": "Sfx.play(name, {\"gain\": 0.9})"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 291,
+   "function": "Gear.nova",
+   "events": [
+    "shieldNova"
+   ],
+   "js": "play('shieldNova', { gain: 1 })",
+   "positional": false,
+   "when": "A Nova shield cell breaks and its shock burst goes off.",
+   "godot": "Sfx.play(\"shieldNova\", {\"gain\": 1.0})"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 300,
+   "function": "Gear.onKill",
+   "events": [
+    "overcharge"
+   ],
+   "js": "play('overcharge', { gain: 0.7 })",
+   "positional": false,
+   "when": "Player kill with an Overcharge cell: the recharge kicks in at once.",
+   "godot": "Sfx.play(\"overcharge\", {\"gain\": 0.7})"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 326,
+   "function": "canFx (arc)",
+   "events": [
+    "boltHit"
+   ],
+   "js": "play('boltHit', { gain: 0.5, pitch: 1.4 })",
+   "positional": false,
+   "when": "An Arc can procs on a bullet hit.",
+   "godot": "Sfx.play(\"boltHit\", {\"gain\": 0.5, \"pitch\": 1.4})"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 332,
+   "function": "canFx (void)",
+   "events": [
+    "shove"
+   ],
+   "js": "play('shove', { pitch: 0.5, gain: 0.8 })",
+   "positional": false,
+   "when": "A Void can procs on a bullet hit (the pull starts). (A Boom can goes through Projectiles.explode -> 'boom'.)",
+   "godot": "Sfx.play(\"shove\", {\"pitch\": 0.5, \"gain\": 0.8})"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 379,
+   "function": "Gear.update",
+   "events": [
+    "shieldUp"
+   ],
+   "js": "play('shieldUp', { gain: 0.7 })",
+   "positional": false,
+   "when": "The shield starts recharging (tickShield returns 'start').",
+   "godot": "Sfx.play(\"shieldUp\", {\"gain\": 0.7})"
+  },
+  {
+   "file": "src/game/gear.js",
+   "line": 380,
+   "function": "Gear.update",
+   "events": [
+    "shieldFull"
+   ],
+   "js": "play('shieldFull', { gain: 0.6 })",
+   "positional": false,
+   "when": "The shield reaches full (tickShield returns 'full').",
+   "godot": "Sfx.play(\"shieldFull\", {\"gain\": 0.6})"
+  },
+  {
+   "file": "src/game/drops.js",
+   "line": 163,
+   "function": "D.spawn",
+   "events": [
+    "lootDrop"
+   ],
+   "js": "IB.Gear.play('lootDrop', { pos: { x: d.x, z: d.z } })",
+   "positional": true,
+   "when": "A loot item drops into the world.",
+   "godot": "Sfx.at(\"lootDrop\", pos)"
+  },
+  {
+   "file": "src/game/drops.js",
+   "line": 205,
+   "function": "collect",
+   "events": [
+    "loot"
+   ],
+   "js": "IB.Gear.play('loot')",
+   "positional": false,
+   "when": "The player picks a loot item up.",
+   "godot": "Sfx.play(\"loot\")"
+  },
+  {
+   "file": "src/game/wdrops.js",
+   "line": 310,
+   "function": "spawn",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup', { pos: { x: x, z: z }, pitch: 0.7, gain: 0.6 }",
+   "positional": true,
+   "when": "A weapon drop appears in the world.",
+   "godot": "Sfx.at(\"pickup\", pos, 0.6, 0.7)"
+  },
+  {
+   "file": "src/game/wdrops.js",
+   "line": 378,
+   "function": "take",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup'",
+   "positional": false,
+   "when": "The player takes a weapon drop.",
+   "godot": "Sfx.play(\"pickup\")"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 82,
+   "function": "secondary",
+   "events": [
+    "hit"
+   ],
+   "js": "'hit', { pos: o, gain: 0.7, pitch: 1.15 }",
+   "positional": true,
+   "when": "A pierce or ricochet bullet hits a second robot.",
+   "godot": "Sfx.at(\"hit\", robot_pos, 0.7, 1.15)"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 129,
+   "function": "ricochet",
+   "events": [
+    "clank"
+   ],
+   "js": "'clank', { pos: best, gain: 0.5, pitch: 1.8 }",
+   "positional": true,
+   "when": "Ricochet skill: the bullet bounces toward another robot.",
+   "godot": "Sfx.at(\"clank\", robot_pos, 0.5, 1.8)"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 146,
+   "function": "addPool",
+   "events": [
+    "sizzle"
+   ],
+   "js": "'sizzle', { pos: q, gain: 0.6 }",
+   "positional": true,
+   "when": "An acid pool is laid on the floor.",
+   "godot": "Sfx.at(\"sizzle\", pool_pos, 0.6)"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 188,
+   "function": "addCoat",
+   "events": [
+    "zap"
+   ],
+   "js": "'zap', { pos: r, gain: 0.5 }",
+   "positional": true,
+   "when": "Hydrate skill: a robot gets the wet coat.",
+   "godot": "Sfx.at(\"zap\", robot_pos, 0.5)"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 237,
+   "function": "chainReaction",
+   "events": [
+    "boom"
+   ],
+   "js": "'boom', { pos: { x: cx, z: cz }, gain: 1 }",
+   "positional": true,
+   "when": "Chain Reaction skill goes off (KA-BOOM!).",
+   "godot": "Sfx.at(\"boom\", pos, 1.0)"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 268,
+   "function": "SF.tryCloak",
+   "events": [
+    "dry"
+   ],
+   "js": "'dry', { gain: 0.6 }",
+   "positional": false,
+   "when": "Cloak key pressed while the cloak is active or cooling down.",
+   "godot": "Sfx.play(\"dry\", {\"gain\": 0.6})"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 272,
+   "function": "SF.tryCloak",
+   "events": [
+    "shove",
+    "ui"
+   ],
+   "js": "'shove', { pitch: 0.5, gain: 0.9 } then 'ui', { pitch: 0.6 }",
+   "positional": false,
+   "when": "Cloak switches on (two calls, same frame).",
+   "godot": "Sfx.play(\"shove\", {\"pitch\": 0.5, \"gain\": 0.9}); Sfx.play(\"ui\", {\"pitch\": 0.6})"
+  },
+  {
+   "file": "src/game/skillfx.js",
+   "line": 276,
+   "function": "endCloak",
+   "events": [
+    "uiBack"
+   ],
+   "js": "'uiBack', { pitch: 0.7 }",
+   "positional": false,
+   "when": "Cloak ends (time up or broken).",
+   "godot": "Sfx.play(\"uiBack\", {\"pitch\": 0.7})"
+  },
+  {
+   "file": "src/game/status.js",
+   "line": 65,
+   "function": "sparks",
+   "events": [
+    "sizzle"
+   ],
+   "js": "'sizzle', { pos: r, gain: 0.25 }  (e.kind === 'acid' && Math.random() < 0.15)",
+   "positional": true,
+   "when": "Acid status effect on a robot: each visual tick (e.fx timer 0.08 s) has a 15 % chance. Shock has no sound here. (The 'sound' keys in status.js KINDS are not read anywhere.)",
+   "godot": "if randf() < 0.15: Sfx.at(\"sizzle\", robot_pos, 0.25)"
+  },
+  {
+   "file": "src/game/rooftops.js",
+   "line": 302,
+   "function": "slamFx",
+   "events": [
+    "clank",
+    "land"
+   ],
+   "js": "'clank', { pos: { x: mx, z: mz }, gain: 1.2, pitch: 0.5 } then 'land', { pos: { x: Ln.bx, z: Ln.bz }, gain: 1, pitch: 0.7 }",
+   "positional": true,
+   "when": "A rooftop plank bridge slams down (WHAM!): clank at its middle, land at the far end.",
+   "godot": "Sfx.at(\"clank\", mid, 1.2, 0.5); Sfx.at(\"land\", end, 1.0, 0.7)"
+  },
+  {
+   "file": "src/game/zones.js",
+   "line": 675,
+   "function": "Z.updateElevators",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup', { pos: { x: L.x, z: L.z } }",
+   "positional": true,
+   "when": "An elevator platform arrives at the top or the bottom.",
+   "godot": "Sfx.at(\"pickup\", lift_pos)"
+  },
+  {
+   "file": "src/ui/menus.js",
+   "line": 77,
+   "function": "M.init (overlay click)",
+   "events": [
+    "uiBack",
+    "ui"
+   ],
+   "js": "b.dataset.act === 'back' ? 'uiBack' : 'ui'",
+   "positional": false,
+   "when": "Any menu button click (elements with data-act): 'uiBack' for Back, 'ui' for everything else.",
+   "godot": "Sfx.play(\"uiBack\" if act == \"back\" else \"ui\")"
+  },
+  {
+   "file": "src/ui/menus.js",
+   "line": 191,
+   "function": "M.settingsCat",
+   "events": [
+    "ui"
+   ],
+   "js": "'ui'",
+   "positional": false,
+   "when": "Settings: category stepped with keys / bumpers.",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/menus.js",
+   "line": 246,
+   "function": "renderSettings (category click)",
+   "events": [
+    "ui"
+   ],
+   "js": "'ui'",
+   "positional": false,
+   "when": "Settings: a different category tab clicked.",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/tabmenu.js",
+   "line": 89,
+   "function": "stepTab",
+   "events": [
+    "ui"
+   ],
+   "js": "'ui'",
+   "positional": false,
+   "when": "Tab menu: tab stepped left / right (keys, bumpers, arrows).",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/tabmenu.js",
+   "line": 268,
+   "function": "buy",
+   "events": [
+    "dry"
+   ],
+   "js": "'dry'",
+   "positional": false,
+   "when": "Skill tree: buying a skill failed (no points / locked).",
+   "godot": "Sfx.play(\"dry\")"
+  },
+  {
+   "file": "src/ui/tabmenu.js",
+   "line": 270,
+   "function": "buy",
+   "events": [
+    "pickup"
+   ],
+   "js": "'pickup', { pitch: 1.2 }",
+   "positional": false,
+   "when": "Skill tree: a skill point is spent.",
+   "godot": "Sfx.play(\"pickup\", {\"pitch\": 1.2})"
+  },
+  {
+   "file": "src/ui/tabmenu.js",
+   "line": 280,
+   "function": "respec",
+   "events": [
+    "crunch"
+   ],
+   "js": "'crunch'",
+   "positional": false,
+   "when": "Skill tree: respec confirmed and done.",
+   "godot": "Sfx.play(\"crunch\")"
+  },
+  {
+   "file": "src/ui/tabmenu.js",
+   "line": 334,
+   "function": "onClick",
+   "events": [
+    "ui"
+   ],
+   "js": "'ui'",
+   "positional": false,
+   "when": "Tab menu: a different tab clicked.",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/tabmenu.js",
+   "line": 336,
+   "function": "onClick",
+   "events": [
+    "ui"
+   ],
+   "js": "'ui'",
+   "positional": false,
+   "when": "Skill tree: a different skill selected.",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 489,
+   "function": "act: select()",
+   "events": [
+    "ui"
+   ],
+   "js": "sfx('ui')",
+   "positional": false,
+   "when": "Inventory: something gets selected (slot, gun on touch, chip, worn slot, fitted / worn item, first touch tap).",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 491,
+   "function": "act 'lock'",
+   "events": [
+    "dry"
+   ],
+   "js": "sfx('dry')  (after select(null) already played 'ui')",
+   "positional": false,
+   "when": "Inventory: a locked slot is clicked.",
+   "godot": "Sfx.play(\"ui\"); Sfx.play(\"dry\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 492,
+   "function": "act 'melee'",
+   "events": [
+    "draw"
+   ],
+   "js": "sfx('draw')",
+   "positional": false,
+   "when": "Inventory: a melee weapon is chosen.",
+   "godot": "Sfx.play(\"draw\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 501,
+   "function": "act 'moveslot'",
+   "events": [
+    "draw"
+   ],
+   "js": "sfx('draw')",
+   "positional": false,
+   "when": "Inventory: a carried gun is moved to another slot.",
+   "godot": "Sfx.play(\"draw\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 504,
+   "function": "act 'unequipgun'",
+   "events": [
+    "uiBack"
+   ],
+   "js": "sfx('uiBack')",
+   "positional": false,
+   "when": "Inventory: a gun is taken out of the loadout.",
+   "godot": "Sfx.play(\"uiBack\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 519,
+   "function": "act 'item'",
+   "events": [
+    "dry"
+   ],
+   "js": "sfx('dry')  (if !tw)",
+   "positional": false,
+   "when": "Inventory: a loose attachment is clicked but no carried gun can take it.",
+   "godot": "Sfx.play(\"dry\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 530,
+   "function": "act 'drop'",
+   "events": [
+    "uiBack"
+   ],
+   "js": "sfx('uiBack')",
+   "positional": false,
+   "when": "Inventory: an item is dropped to the floor.",
+   "godot": "Sfx.play(\"uiBack\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 535,
+   "function": "act 'dropgun'",
+   "events": [
+    "uiBack"
+   ],
+   "js": "sfx('uiBack')",
+   "positional": false,
+   "when": "Inventory: a gun is dropped to the floor.",
+   "godot": "Sfx.play(\"uiBack\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 539,
+   "function": "act 'discard'",
+   "events": [
+    "ui"
+   ],
+   "js": "sfx('ui')",
+   "positional": false,
+   "when": "Inventory: first click on Discard (asks to confirm).",
+   "godot": "Sfx.play(\"ui\")"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 546,
+   "function": "after a gear change",
+   "events": [
+    "uiBack",
+    "magIn",
+    "ui"
+   ],
+   "js": "sfx(act === 'discard' ? 'uiBack' : act === 'fit' || act === 'equip' ? 'magIn' : 'ui')",
+   "positional": false,
+   "when": "Inventory: a gear change went through: discard = 'uiBack', fit / equip = 'magIn', anything else (unequip, detach) = 'ui'.",
+   "godot": "Sfx.play(name)"
+  },
+  {
+   "file": "src/ui/gear.js",
+   "line": 568,
+   "function": "pickGun",
+   "events": [
+    "draw"
+   ],
+   "js": "sfx('draw')",
+   "positional": false,
+   "when": "Inventory: a gun is put in the selected loadout slot.",
+   "godot": "Sfx.play(\"draw\")"
+  }
+ ]
+}

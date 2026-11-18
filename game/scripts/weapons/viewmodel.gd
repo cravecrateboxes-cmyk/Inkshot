@@ -35,6 +35,9 @@ func _ready() -> void:
 		if c is Node3D and c.name != "ARMS_Rig":
 			(c as Node3D).visible = false
 	_layer(root)
+	# Inkbolt look (weapons.js W.vmMat / W.vmSkinMat): tactical viewmodel material on the arms, held items and melee
+	# weapons; each gun takes its skin in model().
+	InkLook.convert(root, "viewmodel")
 
 
 func _attach(bone: String) -> BoneAttachment3D:
@@ -72,10 +75,8 @@ func model(id: String) -> Dictionary:
 		mag.reparent(mag_att, false)
 		var r := _rest_global("Mag")
 		mag.transform = r.affine_inverse() * Transform3D(Basis(), r.origin)
-	# Rarity layer meshes (L5 / L45 / L345) are shown by the gun-skin tier; common shows none.
-	for c in gun.get_children():
-		if c is MeshInstance3D and String(c.name).begins_with(key + "_L"):
-			(c as MeshInstance3D).visible = false
+	# Gun skin material + rarity layer meshes (L5 / L45 / L345) of the tier (Inkbolt gunskins.js GS.dress).
+	InkLook.skin_weapon(root, id, "gray")
 	var muzzle: Node3D = gun.get_node_or_null(key + "_MUZZLE")
 	var sight_n: Node3D = gun.get_node_or_null(key + "_SCOPE")
 	if sight_n == null:
@@ -99,6 +100,12 @@ func show_weapon(id: String) -> void:
 	if m.mag:
 		(m.mag as Node3D).visible = true
 	play("Draw", true)
+
+
+## Rarity tier of a gun in the hands ("gray", "green", "blue", "purple", "orange"): skin material and layer meshes.
+func set_tier(id: String, tier: String) -> void:
+	if not model(id).is_empty():
+		InkLook.skin_weapon(root, id, tier)
 
 
 ## Play <KEY>_<action>. Returns false when the clip does not exist.

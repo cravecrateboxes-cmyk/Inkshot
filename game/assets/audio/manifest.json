@@ -1,0 +1,295 @@
+{
+ "source": "Inkbolt src/game/audio.js RECIPES + src/game/gear.js synth()",
+ "sample_rate": 44100,
+ "seed": "1",
+ "sounds": {
+  "pip": {
+   "samples": 9702,
+   "duration": 0.22,
+   "peak": 0.8,
+   "rms": 0.07995
+  },
+  "buzz": {
+   "samples": 6174,
+   "duration": 0.14,
+   "peak": 0.7,
+   "rms": 0.069058
+  },
+  "gun": {
+   "samples": 13230,
+   "duration": 0.3,
+   "peak": 0.85,
+   "rms": 0.114608
+  },
+  "dry": {
+   "samples": 1323,
+   "duration": 0.03,
+   "peak": 0.4,
+   "rms": 0.095904
+  },
+  "magOut": {
+   "samples": 5292,
+   "duration": 0.12,
+   "peak": 0.45,
+   "rms": 0.052225
+  },
+  "magIn": {
+   "samples": 5292,
+   "duration": 0.12,
+   "peak": 0.55,
+   "rms": 0.067573
+  },
+  "slide": {
+   "samples": 7056,
+   "duration": 0.16,
+   "peak": 0.5,
+   "rms": 0.075444
+  },
+  "draw": {
+   "samples": 3528,
+   "duration": 0.08,
+   "peak": 0.25,
+   "rms": 0.044965
+  },
+  "hit": {
+   "samples": 3087,
+   "duration": 0.07,
+   "peak": 0.45,
+   "rms": 0.066319
+  },
+  "core": {
+   "samples": 4410,
+   "duration": 0.1,
+   "peak": 0.5,
+   "rms": 0.075565
+  },
+  "crunch": {
+   "samples": 22050,
+   "duration": 0.5,
+   "peak": 0.8,
+   "rms": 0.09626
+  },
+  "bite": {
+   "samples": 5292,
+   "duration": 0.12,
+   "peak": 0.6,
+   "rms": 0.100685
+  },
+  "hurt": {
+   "samples": 11025,
+   "duration": 0.25,
+   "peak": 0.8,
+   "rms": 0.154829
+  },
+  "hop": {
+   "samples": 7938,
+   "duration": 0.18,
+   "peak": 0.45,
+   "rms": 0.061534
+  },
+  "clank": {
+   "samples": 2205,
+   "duration": 0.05,
+   "peak": 0.25,
+   "rms": 0.04638
+  },
+  "windup": {
+   "samples": 14112,
+   "duration": 0.32,
+   "peak": 0.35,
+   "rms": 0.117339
+  },
+  "gate": {
+   "samples": 61739,
+   "duration": 1.399977,
+   "peak": 0.75,
+   "rms": 0.052418
+  },
+  "gateShut": {
+   "samples": 35280,
+   "duration": 0.8,
+   "peak": 0.8,
+   "rms": 0.091294
+  },
+  "gem": {
+   "samples": 2646,
+   "duration": 0.06,
+   "peak": 0.35,
+   "rms": 0.044699
+  },
+  "pickup": {
+   "samples": 8820,
+   "duration": 0.2,
+   "peak": 0.5,
+   "rms": 0.064244
+  },
+  "step": {
+   "samples": 2205,
+   "duration": 0.05,
+   "peak": 0.12,
+   "rms": 0.020178
+  },
+  "land": {
+   "samples": 4410,
+   "duration": 0.1,
+   "peak": 0.3,
+   "rms": 0.054802
+  },
+  "ui": {
+   "samples": 1102,
+   "duration": 0.024989,
+   "peak": 0.3,
+   "rms": 0.046723
+  },
+  "uiBack": {
+   "samples": 1323,
+   "duration": 0.03,
+   "peak": 0.3,
+   "rms": 0.055101
+  },
+  "hatch": {
+   "samples": 30869,
+   "duration": 0.699977,
+   "peak": 0.7,
+   "rms": 0.06624
+  },
+  "shove": {
+   "samples": 7938,
+   "duration": 0.18,
+   "peak": 0.5,
+   "rms": 0.082992
+  },
+  "servo": {
+   "samples": 22050,
+   "duration": 0.5,
+   "peak": 0.25,
+   "rms": 0.183165
+  },
+  "bolt": {
+   "samples": 8820,
+   "duration": 0.2,
+   "peak": 0.55,
+   "rms": 0.080356
+  },
+  "boltHit": {
+   "samples": 6174,
+   "duration": 0.14,
+   "peak": 0.5,
+   "rms": 0.075912
+  },
+  "fuse": {
+   "samples": 27342,
+   "duration": 0.62,
+   "peak": 0.5,
+   "rms": 0.124694
+  },
+  "boom": {
+   "samples": 44100,
+   "duration": 1,
+   "peak": 0.95,
+   "rms": 0.163915
+  },
+  "spinup": {
+   "samples": 39690,
+   "duration": 0.9,
+   "peak": 0.45,
+   "rms": 0.174495
+  },
+  "swish": {
+   "samples": 6615,
+   "duration": 0.15,
+   "peak": 0.35,
+   "rms": 0.082783
+  },
+  "slash": {
+   "samples": 14112,
+   "duration": 0.32,
+   "peak": 0.6,
+   "rms": 0.073513
+  },
+  "rocket": {
+   "samples": 24255,
+   "duration": 0.55,
+   "peak": 0.85,
+   "rms": 0.129091
+  },
+  "missile": {
+   "samples": 13230,
+   "duration": 0.3,
+   "peak": 0.5,
+   "rms": 0.078237
+  },
+  "lock": {
+   "samples": 5292,
+   "duration": 0.12,
+   "peak": 0.3,
+   "rms": 0.090381
+  },
+  "rotor": {
+   "samples": 19845,
+   "duration": 0.45,
+   "peak": 0.35,
+   "rms": 0.130654
+  },
+  "shieldHit": {
+   "samples": 7938,
+   "duration": 0.18,
+   "peak": 0.5,
+   "rms": 0.068291
+  },
+  "shieldBreak": {
+   "samples": 22050,
+   "duration": 0.5,
+   "peak": 0.6,
+   "rms": 0.095404
+  },
+  "shieldUp": {
+   "samples": 24255,
+   "duration": 0.55,
+   "peak": 0.32,
+   "rms": 0.12575
+  },
+  "shieldFull": {
+   "samples": 15434,
+   "duration": 0.349977,
+   "peak": 0.3,
+   "rms": 0.075819
+  },
+  "shieldNova": {
+   "samples": 30869,
+   "duration": 0.699977,
+   "peak": 0.7,
+   "rms": 0.159117
+  },
+  "overcharge": {
+   "samples": 17640,
+   "duration": 0.4,
+   "peak": 0.32,
+   "rms": 0.087163
+  },
+  "lootDrop": {
+   "samples": 26460,
+   "duration": 0.6,
+   "peak": 0.55,
+   "rms": 0.085568
+  },
+  "loot": {
+   "samples": 22050,
+   "duration": 0.5,
+   "peak": 0.45,
+   "rms": 0.105709
+  },
+  "zap": {
+   "samples": 3969,
+   "duration": 0.09,
+   "peak": 0.25,
+   "rms": 0.042462
+  },
+  "sizzle": {
+   "samples": 7056,
+   "duration": 0.16,
+   "peak": 0.2,
+   "rms": 0.034482
+  }
+ }
+}
