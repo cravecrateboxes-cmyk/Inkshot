@@ -1,65 +1,101 @@
-# Inkshot: Design Doc (v1)
+# Inkshot: Design Doc (v2)
 
 ## One sentence
-Drop out of your base into a living comic book, fight through a different path every run with fast movement and a crazy build, call in your mech, beat the boss, and come home stronger, even when you lose. Solo or co-op with up to 3 players.
+A fast co-op tactical shooter in a war-comic ink style: pick operations on a war table, drop behind enemy lines, build a crazy loadout mid-mission, call in your mech, hunt the enemy commanders, and liberate the Reach one sector at a time. Solo or co-op with up to 3 players.
+
+## Pillars
+1. **Tactical brain:** you choose where to strike, gather intel and plan commander hunts.
+2. **Roboquest fun:** fast movement, loud guns, and build-crafting cards inside every operation.
+3. **Always progressing:** every operation, win or lose, moves a permanent bar forward.
+4. **Hand-crafted open world:** big open maps with natural borders. Nothing generic.
 
 ## Story
 
-### The world
-The world of Inkshot is a hand-drawn comic. Its creator vanished mid-series, leaving the last pages unfinished: half-inked cities and pencil-sketch horizons. This unfinished region is called **the Margins**.
+### The Reach
+A large frontier region of highlands, factory valleys, a vertical city and salt deserts. Overnight, a private military corporation, **the Directorate**, seized it.
 
-### The enemy: the Press
-A machine empire called **the Press** is spreading across the pages. It doesn't draw; it stamps. Everything it touches is overwritten with flat, identical copies: the same building, the same street, the same soldier, again and again. Its army:
-- **Loaders and robot troopers:** faceless industrial machines that do the stamping.
-- **The Blanks:** human soldiers the Press has "reprinted". They wear sealed, face-covering tactical helmets because the Press erased their faces.
-- **Press officers and bosses:** the giant machines that run each region.
+### The Directorate's army
+- **Loader robots and drones:** faceless industrial war machines. The heavy muscle.
+- **Contractors:** human soldiers in sealed, face-covering tactical helmets.
+- **Commanders:** five elite leaders, one per sector. These are the bosses.
 
-### You: an Inker
-You are one of the last **Inkers**, soldiers who can still draw the world back. You carry ink-loaded weapons; every shot leaves real, hand-drawn marks on a world the Press is trying to flatten.
+### You
+An operator in **Task Force INKSHOT**, a small unit dropped behind enemy lines to break the Directorate's grip one sector at a time.
 
-### Your partner: BOLT
-BOLT is a heavy mech the creator was drawing when they disappeared. It was never finished. At the start, BOLT is mostly **pencil lines**: a rough sketch of a machine with a single ink-light panel where a face would be, and no face. As you win runs and recover lost pages, BOLT gets **inked in, piece by piece**. Players can literally see the story's progress on their partner.
+### BOLT
+A prototype heavy frame mech and your partner. It has no face, only a single light panel. It starts as a bare, unfinished frame; through the campaign you recover its armour, weapons and systems, and it visibly becomes a war machine. Its AI is quiet and dry, and it's learning what it was built for.
 
-BOLT talks to you over the radio during runs. It's dry, curious and a little lost, and it wants to know who drew it and why it was left unfinished. That question is the thread of the whole campaign.
+**The thread:** intel files slowly reveal that BOLT was built *by* the Directorate, and its missing parts are scattered across their sectors. Why it was abandoned, and what it was meant to become, carries the story to the final sector.
 
-### The campaign: five Issues
-Each biome is an **Issue**. Beating an Issue's boss for the first time unlocks the next Issue and a new comic page of story, read at the base.
+### Presentation
+The comic ink look is the art style. Briefings are drawn as war-comic pages, explosions get lettering, and the whole game reads like a classic war comic. The plot is a grounded military campaign.
 
-| Issue | Biome | The twist | What it looks like |
+## The War Table (meta layer, at the base)
+1. **Pick an operation** on the map of the Reach. Each shows its objective, resistance level and rewards.
+2. **Gather intel** in operations (data drives, radio intercepts, captured officers). Intel reveals commander locations, commander weaknesses (armour type, weak phase, bodyguards), shortcuts and supply caches.
+3. **Liberate sectors.** Won operations turn areas from Directorate grey to your colours for good, and freed areas become **outposts**: new drop points, starting gear or vendors.
+4. **Counterattacks.** Every few operations, the Directorate hits a freed area. Defend it or lose its bonus.
+5. **HVT strikes.** With enough intel on a commander, the boss mission unlocks, played on your terms.
+
+## An operation (the Roboquest layer)
+1. **Insertion:** jump from the dropship into the sector map.
+2. **Route:** 3–4 areas of the sector, with the route, entry point, objectives, enemy mix and time of day varied every time.
+3. **Objectives,** varied so it never becomes "kill everything" again: sabotage artillery, hack and hold an uplink, rescue an operator, destroy a convoy, steal intel and escape.
+4. **Requisition cards:** after each objective, pick 1 of 3 field mods; they stack into a build.
+5. **Call-ins,** charged by fighting: supply drop, airstrike, and **BOLT** (pilot it for about 25 seconds).
+6. **Extraction:** reach evac and survive the final push, or push deeper for better loot.
+7. **Loot** throughout: guns, gear and gems in rarity tiers (carried over from Inkbolt), with legendaries.
+
+One operation takes 20–30 minutes.
+
+## Progression
+| Layer | Persists | What |
+|---|---|---|
+| Operation | No | Cards, found guns, call-ins |
+| Operator Level 1–50 | Yes | XP every operation; skill points, perk slots |
+| Armory | Yes | Keep 1 found gun per successful extraction |
+| BOLT | Yes | Armour, weapons, systems; from a bare frame to a war machine |
+| War Table | Yes | Freed areas, outposts, intel, commanders defeated |
+| Endgame | Ongoing | Threat Levels 1–20, Daily Op (same seed for everyone, leaderboard), legendary hunting |
+
+## Campaign: five sectors
+| # | Sector | Terrain and twist | Commander |
 |---|---|---|---|
-| 1 | **The Margins** | Parts of the world are only pencil sketch. Sketched ground can't hold you until you shoot ink into it and draw it solid. | Wide-open countryside and outskirts that fade from finished ink to pencil roughs on the horizon. Big skies. |
-| 2 | **Sound-FX Foundry** | The Press's factories. Giant sound-effect letters (BOOM, KRAK, CLANG) are physical: ride them, hide behind them, shoot them to detonate. | Huge industrial valley with rail lines, cranes and furnaces visible for miles. |
-| 3 | **Splash Skyline** | A vertical megacity of oversized "splash page" rooftops. Wall-runs, grapple swings and long falls. | Rooftops above the clouds, with streets far below. |
-| 4 | **The Erased Wastes** | Eraser storms sweep through and delete cover; you move between storm windows. | A white-paper desert with half-erased ruins and enormous distances. |
-| 5 | **The Press** | The stamping citadel. Rooms get reprinted as copies mid-fight. | A mechanical mountain of printing machinery. |
+| 1 | **The Highlands** | Open hills and farmland; sniper towers, a fog-bound valley | **The Warden**, a heavy armoured brute |
+| 2 | **Foundry Valley** | A huge industrial valley; rail lines, cranes, molten metal | **The Foreman**, a giant loader rig |
+| 3 | **Skyline** | A vertical city; rooftops, wall-runs, grapples | **The Marksman**, a long-range hunter |
+| 4 | **The Salt Flats** | A vast desert; sandstorms cut visibility and shift cover | **The Storm**, a jet-squad leader |
+| 5 | **Directorate Command** | The fortress mountain; the final assault | **The Director** |
 
-**Ending:** beat the Press, and BOLT is fully inked. The final pages reveal who the creator was and why the comic was abandoned. *(The exact reveal will be written once the core game is proven fun.)*
+## Maps
+- **5 large open sector maps,** each a continuous piece of land roughly 600–800 m across, with about **8 areas** each (around 40 areas in total).
+- **5 commander arenas** and the **home base**.
+- Operations reuse each sector map with different routes, objectives, enemies and time of day; counterattacks reuse freed areas, fortified by the player's side.
 
-After the campaign, the game continues with **Ink Levels 1–20** (harder versions of every Issue), the Daily Issue, and new Issues in updates.
+## Playtime
+| | Estimate |
+|---|---|
+| One operation | 20–30 min |
+| Per sector (about 7–9 operations, including failures, intel runs and counterattacks) | 3–4 h |
+| Story campaign (5 sectors) | 15–20 h |
+| Full clear (all intel, all BOLT parts, LV 50) | 35–50 h |
+| Endgame | 100+ h for dedicated players |
 
-## How a run plays
-1. **Home Base:** BOLT's hangar. Upgrade tree, loadout, story pages, Sim Archive (training maps, later).
-2. **Drop:** you fall from the sky into the first zone of an Issue.
-3. **Zones:** about 6 zones per run, each one a large open area with several routes. Zones are hand-designed and picked and ordered differently each run, with branching paths and secret areas.
-4. **Cards:** after each zone, pick 1 of 3 upgrade cards. These stack into a unique build.
-5. **Loot:** enemies drop guns, gear and gems (rarity tiers carried over from Inkbolt).
-6. **BOLT drop:** fill the meter by fighting, call BOLT in, and pilot it for about 25 seconds.
-7. **Boss:** a splash-page arena fight with 2–3 variants and random phases per boss.
-8. **Return:** win or lose, bring back scrap and spend it on permanent upgrades. Each run lasts 20–30 minutes.
+**Early Access** launches with 3 sectors (about 9–12 h of story). Sectors 4 and 5 arrive as updates.
 
 ## Movement
 Wall-run, slide, slide-hop, double jump, mantle and grapple. Every space is built for these moves.
 
 ## Level design rules (non-negotiable)
-1. **Open and spacious.** Zones are big outdoor or large-scale spaces with sight lines to distant landmarks. No small sealed boxes.
-2. **No fake borders.** The world never visibly ends. Edges are natural: cliffs, water, drops, dense terrain, or the diegetic pencil-fade of the Margins. No invisible walls in plain sight, no flat ground planes that stop, no fences around nothing.
-3. **Real distance.** Every zone has a far horizon: mountains, skylines and the next zone visible ahead.
-4. **Greybox first.** Every zone is built from plain blocks and must be fun to move and fight in before any art is added.
-5. **Movement everywhere.** Wall-run surfaces, grapple points, slide slopes, high and low ground, and at least 3 routes through every zone.
-6. **Hand-crafted.** Every zone is designed by hand; only the order and enemy mix are randomized.
-7. **One art bible.** Fixed palette per Issue, fixed ink line weights, consistent silhouettes. Nothing generic, nothing off-style.
+1. **Open and spacious.** Big outdoor or large-scale spaces with sight lines to distant landmarks. No small sealed boxes.
+2. **No fake borders.** The world never visibly ends. Edges are mountains, sea, cliffs and drops. No invisible walls in plain sight, no flat ground planes that stop, no fences around nothing.
+3. **Real distance.** Every area has a far horizon, and the commander's stronghold is visible from the sector.
+4. **Greybox first.** Every area is built from plain blocks and must be fun to move and fight in before any art is added.
+5. **Movement everywhere.** Wall-run surfaces, grapple points, slide slopes, high and low ground, and at least 3 routes through every area.
+6. **Hand-crafted.** Every area is designed by hand; only routes, objectives, enemy mix and time of day vary.
+7. **One art bible.** Fixed palette per sector, fixed ink line weights, consistent silhouettes. Nothing generic, nothing off-style.
 
-## Character rules (carried over)
+## Character rules
 - No dog-like or four-legged robots.
 - Robots have no facial features.
 - Human soldiers wear face-covering tactical helmets.
@@ -67,14 +103,14 @@ Wall-run, slide, slide-hop, double jump, mantle and grapple. Every space is buil
 ## Tech
 - Godot 4.4+, Forward+ renderer, Jolt physics.
 - Co-op: host-authoritative, Steam Networking via GodotSteam, Steam lobbies and friend invites.
-- Online services (leaderboards, Daily Issue seed, analytics): Supabase.
+- Online services (leaderboards, Daily Op seed, analytics): Supabase.
 - Targets: Windows and Linux, Steam Deck Verified.
 
 ## Build order
-1. **Vertical slice:** movement, one greybox zone, shooting, a few enemies, ink look, cards, BOLT drop, one boss.
-2. **Issue 1 art pass** (The Margins).
-3. **Co-op**, 2–3 players.
-4. **Sharing hooks:** Panel Cam and Daily Issue.
-5. **Steam demo:** Issue 1 plus a boss.
-6. **Early Access:** 3 Issues, 3 bosses.
-7. **Later:** Sim Archive training maps at the base.
+1. **Vertical slice:** movement, one greybox Highlands area, shooting, a few enemies, the ink look, cards, BOLT drop, one objective type.
+2. **Sector 1 complete:** the full Highlands map, the War Table, the Warden boss.
+3. **Co-op,** 2–3 players.
+4. **Sharing hooks:** Panel Cam (end-of-operation comic page) and Daily Op.
+5. **Steam demo:** Sector 1, part of the map, plus one commander.
+6. **Early Access:** 3 sectors, 3 commanders.
+7. **Later:** sectors 4 and 5; Sim Archive training maps at the base (60–80% of the best old Inkbolt maps).
