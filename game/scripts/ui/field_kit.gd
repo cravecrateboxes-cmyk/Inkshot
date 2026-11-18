@@ -142,10 +142,10 @@ func _gui(e: InputEvent) -> void:
 	if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := sc.dom.pick(sc.css_pos((e as InputEventMouseButton).position))
 		if not hit.is_empty():
-			_click(hit)
+			_click_el(hit)
 
 
-func _click(el: Dictionary) -> void:
+func _click_el(el: Dictionary) -> void:
 	var d: Dictionary = el.get("data", {})
 	if d.has("tab"):
 		Sfx.play("ui")
@@ -176,6 +176,49 @@ func _click(el: Dictionary) -> void:
 		return
 	if d.has("gact"):
 		_gact(String(d["gact"]), d)
+
+
+## older string commands (scripts/loot/loot_flow_test.gd): "slot:<i>", "gun:<id>", "item:<id>", "skill:<id>", "buy",
+## "tab:<i>", "close"; _act("equip" | "fit" | "wear" | "remove" | "scrap") on the selection
+func _click(id: String) -> void:
+	var p := id.split(":")
+	match p[0]:
+		"slot":
+			_gact("slot", {"slot": p[1]})
+		"gun":
+			_gact("gun", {"gun": p[1]})
+		"item":
+			_gact("item", {"item": p[1]})
+		"skill":
+			skill_sel = p[1]
+			render()
+		"buy":
+			_buy()
+		"respec":
+			_respec()
+		"tab":
+			set_tab(int(p[1]))
+		"close":
+			close()
+
+
+func _act(what: String) -> void:
+	match what:
+		"equip":
+			if String(sel.get("k", "")) == "gun":
+				_gact("equipgun", {"gun": sel["id"], "slot": str(slot_cur)})
+			else:
+				_gact("equip", {"id": sel.get("id", "")})
+		"fit":
+			var lo: Array = profile.loadout()
+			_gact("fit", {"id": sel.get("id", ""), "w": lo[mini(slot_cur, lo.size() - 1)] if not lo.is_empty() else ""})
+		"wear":
+			_gact("equip", {"id": sel.get("id", "")})
+		"remove":
+			_gact("unequip", {"id": sel.get("id", "")})
+		"scrap":
+			confirm_discard = String(sel.get("id", ""))
+			_gact("discard", {"id": sel.get("id", "")})
 
 
 ## gear.js act(): selecting and the gear changes, applied through InkProfile (the ported Inkbolt rules)

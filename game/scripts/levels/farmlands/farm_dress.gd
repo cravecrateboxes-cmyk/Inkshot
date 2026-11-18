@@ -102,7 +102,9 @@ func decals_and_clutter(kit: FarmKit) -> void:
 				var c := a + dir * s
 				var r := rng.randf()
 				var yaw := FarmLayout.along(a, b)
-				if T.stream_dist(c.x, c.y) > 6.0 and T.height_at(c.x, c.y) > 0.5:
+				# no wheel-mark arcs where the drop looks out (the first thing the player sees)
+				var near_drop := Vector2(c.x - FarmPlan.DROP.x, c.y - FarmPlan.DROP.z).length() < 45.0
+				if T.stream_dist(c.x, c.y) > 6.0 and T.height_at(c.x, c.y) > 0.5 and not near_drop:
 					if r < 0.22:
 						var off := w * 0.24 * (1.0 if rng.randf() < 0.5 else -1.0)
 						var p := c + side * off
@@ -161,7 +163,7 @@ func decals_and_clutter(kit: FarmKit) -> void:
 				if hit and rng.randf() < 0.6:
 					pick = ["dress:GrassTuft", "dress:GrassTuft2", "dress:GrassTuft", "dress:StonesA", "dress:GrassTuft2", "dress:GrassTuft", "dress:StonesB"][rng.randi() % 7]
 			if pick != "":
-				kit.put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "shade": 0.0, "no_shadow": true, "s": rng.randf_range(1.0, 1.6), "block": 40.0, "range": 70.0})
+				kit.put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "shade": 0.0, "no_shadow": true, "s": rng.randf_range(1.0, 1.6), "block": 40.0, "fade": Vector2(50.0, 66.0)})
 				clutter += 1
 			z += 1.6
 		x += 1.6

@@ -69,6 +69,28 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 
+static var _crop_mats := {}
+
+## crops: the farm palette under the kit surface model, bending in the wind, dither-fading between fade.x and fade.y m
+static func crop_material(fade: Vector2) -> ShaderMaterial:
+	var key := str(fade)
+	if _crop_mats.has(key) and is_instance_valid(_crop_mats[key]):
+		return _crop_mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/farmlands/farm_crop.gdshader")
+	m.set_shader_parameter("u_map", palette())
+	m.set_shader_parameter("u_has_map", true)
+	m.set_shader_parameter("u_vertex_colors", true)
+	m.set_shader_parameter("u_surf", surf())
+	m.set_shader_parameter("u_color", Vector3.ONE)
+	m.set_shader_parameter("u_baked", 0.0)
+	m.set_shader_parameter("u_out_max", 1.0e6)
+	m.set_shader_parameter("u_fade", fade)
+	InkLook._register(m, "surface", "world")
+	_crop_mats[key] = m
+	return m
+
+
 static func cell_uv(i: int) -> Vector2:
 	return Vector2(((i % 8) + 0.5) / 8.0, 1.0 - (floorf(i / 8.0) + 0.5) / 8.0)
 
@@ -93,6 +115,14 @@ static func piece(name: String) -> Dictionary:
 			_row(B, rng, 8.0, 0.8, 0.22, 0.98, WHEAT, 0.0, 2.0)
 		"CornRow":
 			_corn(B, rng, 8.0)
+		"WheatClump":
+			_wheat_clump(B, rng)
+		"CornPlant":
+			_corn_plant(B, rng)
+		"CabbageHead":
+			_cabbage_head(B, rng)
+		"CornRow_far":
+			_corn(B, rng, 8.0, false)
 		"Cabbage":
 			_lump(B, rng, Vector3(0, 0.12, 0), Vector3(0.34, 0.26, 0.34), [9, 10, 9, 11], 0.3, 0)
 		"HayRoll":
@@ -210,7 +240,7 @@ static func _row(B: Mesher, rng: RandomNumberGenerator, L: float, wb: float, wt:
 	B.part_end(false, false)   # no shell: dozens of parallel ridges would draw a lattice of ink lines
 
 
-static func _corn(B: Mesher, rng: RandomNumberGenerator, L: float) -> void:
+static func _corn(B: Mesher, rng: RandomNumberGenerator, L: float, shell := true) -> void:
 	# maize: a leafy wall with a ragged crown and tassels, 2.0 - 2.4 m
 	var steps := int(L / 0.6)
 	B.part_begin(Vector3(0, 1.0, 0), 2)
@@ -230,7 +260,97 @@ static func _corn(B: Mesher, rng: RandomNumberGenerator, L: float) -> void:
 				B.quad(prev[q], prev[q + 1], ring[q + 1], ring[q], cl)
 		prev = ring
 	_cap(B, prev, 1.0, 6)
-	B.part_end()
+	B.part_end(false, shell)
+
+
+# ---- crops built as Inkbolt builds its grass (windfarm Sward, dress GrassTuft): every blade / stalk a thin closed
+# three-sided spike, faceted, no ink shell; colour from the palette cell
+
+## a thin three-sided spike from a (foot) to b (tip), radius r at the foot
+static func _spike(B: Mesher, a: Vector3, b: Vector3, r: float, cell: int, rot := 0.0) -> void:
+	var ax := (b - a).normalized()
+	var s1 := ax.cross(Vector3(0.31, 0.0, 0.95)).normalized()
+	var s2 := ax.cross(s1).normalized()
+	var p: Array[Vector3] = []
+	for k in 3:
+		var t := rot + TAU * k / 3.0
+		p.append(a + (s1 * cos(t) + s2 * sin(t)) * r)
+	B.part_begin((a + b) * 0.5 + (a - b) * 0.2, 1)
+	for k in 3:
+		B.tri(p[k], p[(k + 1) % 3], b, cell)
+	B.part_end(false, false)
+
+
+## a grain head: a three-sided double spike centred on c along ax, length L, radius r
+static func _grain(B: Mesher, c: Vector3, ax: Vector3, L: float, r: float, cell_a: int, cell_b: int, rot := 0.0) -> void:
+	ax = ax.normalized()
+	var s1 := ax.cross(Vector3(0.31, 0.0, 0.95)).normalized()
+	var s2 := ax.cross(s1).normalized()
+	var p: Array[Vector3] = []
+	for k in 3:
+		var t := rot + TAU * k / 3.0
+		p.append(c + (s1 * cos(t) + s2 * sin(t)) * r)
+	var top := c + ax * L * 0.62
+	var bot := c - ax * L * 0.38
+	B.part_begin(c, 1)
+	for k in 3:
+		B.tri(p[k], p[(k + 1) % 3], top, cell_a if k != 1 else cell_b)
+		B.tri(p[(k + 1) % 3], p[k], bot, cell_b)
+	B.part_end(false, false)
+
+
+## a leaf blade both ways round: foot (two points w apart along the stalk), bend point, tip
+static func _leaf(B: Mesher, f0: Vector3, f1: Vector3, mid: Vector3, tip: Vector3, cell: int) -> void:
+	B.part_begin(Vector3.ZERO, 0)
+	B.tri(f0, f1, mid, cell, false)
+	B.tri(f0, mid, f1, cell, false)
+	B.tri(f1, tip, mid, cell, false)
+	B.tri(f1, mid, tip, cell, false)
+	B.part_end(false, false)
+
+
+# ripe wheat: a clump of stalks (golden stems, a leaf or two low down) each carrying an ear of grain
+static func _wheat_clump(B: Mesher, rng: RandomNumberGenerator) -> void:
+	for k in 7:
+		var a := Vector3(rng.randf_range(-0.13, 0.13), -0.02, rng.randf_range(-0.13, 0.13))
+		var h := rng.randf_range(0.82, 1.0)
+		var lean := Vector3(rng.randf_range(-0.09, 0.09), 0.0, rng.randf_range(-0.09, 0.09))
+		var top := a + Vector3(0, h, 0) + lean
+		_spike(B, a, top, 0.012, [5, 3, 5][k % 3], rng.randf() * TAU)
+		var ax := (top - a).normalized() + Vector3(lean.x, 0, lean.z) * 1.5
+		_grain(B, top + ax.normalized() * 0.05, ax, 0.15, 0.026, [3, 4, 3, 25][k % 4], 5, rng.randf() * TAU)
+	for k in 2:
+		var a2 := Vector3(rng.randf_range(-0.1, 0.1), 0.02, rng.randf_range(-0.1, 0.1))
+		var d := Vector2.from_angle(rng.randf() * TAU)
+		_leaf(B, a2, a2 + Vector3(0, 0.05, 0), a2 + Vector3(d.x * 0.12, 0.3, d.y * 0.12), a2 + Vector3(d.x * 0.26, 0.22, d.y * 0.26), 39)
+
+
+# maize: a tall stalk, leaves arching out and drooping, a tassel at the top, a cob on the side
+static func _corn_plant(B: Mesher, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(2.0, 2.4)
+	var top := Vector3(rng.randf_range(-0.05, 0.05), h, rng.randf_range(-0.05, 0.05))
+	_spike(B, Vector3(0, -0.02, 0), top, 0.04, 6, rng.randf())
+	for k in 6:
+		var y := 0.35 + k * (h - 0.7) / 6.0
+		var d := Vector2.from_angle(k * 2.4 + rng.randf_range(-0.4, 0.4))
+		var L := rng.randf_range(0.5, 0.7) * (1.0 - k * 0.08)
+		var f := Vector3(top.x * y / h, y, top.z * y / h)
+		_leaf(B, f, f + Vector3(0, 0.1, 0), f + Vector3(d.x * L * 0.5, 0.28, d.y * L * 0.5), f + Vector3(d.x * L, 0.05, d.y * L), [6, 7, 11][k % 3])
+	for k in 3:
+		var d2 := Vector2.from_angle(k * 2.1)
+		_spike(B, top - Vector3(0, 0.05, 0), top + Vector3(d2.x * 0.12, 0.28, d2.y * 0.12), 0.012, 8)
+	var cy := h * 0.48
+	_grain(B, Vector3(top.x * 0.48 + 0.07, cy, top.z * 0.48), Vector3(0.35, 1.0, 0.0), 0.24, 0.045, 8, 7)
+
+
+# cabbage: a pale round heart wrapped in a few spreading outer leaves
+static func _cabbage_head(B: Mesher, rng: RandomNumberGenerator) -> void:
+	_lump(B, rng, Vector3(0, 0.15, 0), Vector3(0.17, 0.15, 0.17), [10, 9, 10], 0.15, 0)
+	for k in 6:
+		var d := Vector2.from_angle(k * TAU / 6.0 + rng.randf_range(-0.3, 0.3))
+		var side := Vector3(-d.y, 0, d.x) * 0.1
+		var f := Vector3(d.x * 0.08, 0.04, d.y * 0.08)
+		_leaf(B, f - side, f + side, Vector3(d.x * 0.26, 0.16, d.y * 0.26), Vector3(d.x * 0.36, 0.05, d.y * 0.36), [9, 11, 9][k % 3])
 
 
 # an end cap facing +x (sx 1) or -x (sx -1): a fan over the ring's points, wound by hand

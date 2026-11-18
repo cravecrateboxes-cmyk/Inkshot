@@ -145,7 +145,8 @@ func put(short: String, x: float, z: float, yaw := 0.0, opts := {}) -> Transform
 		else:
 			var key := "%s|%d|%d" % [short, bx, bz]
 			if not _multi.has(key):
-				_multi[key] = {"name": short, "fam": fam, "xf": [], "no_shadow": bool(opts.get("no_shadow", false)), "range": float(opts.get("range", 0.0)), "centre": ctr}
+				_multi[key] = {"name": short, "fam": fam, "xf": [], "no_shadow": bool(opts.get("no_shadow", false)), "range": float(opts.get("range", 0.0)), "centre": ctr,
+					"fade": opts.get("fade", Vector2.ZERO), "crop": bool(opts.get("crop", false)), "range_begin": float(opts.get("range_begin", 0.0))}
 			(_multi[key]["xf"] as Array).append(Transform3D(T.basis, T.origin - ctr))
 	elif opts.has("lod"):
 		# two versions: this piece up to the range, a lighter one beyond (lod: [far piece, range m])
@@ -277,6 +278,15 @@ func build(parent: Node3D) -> Dictionary:
 		mmi.name = key.replace("|", "_").replace(":", "_")
 		mmi.multimesh = mm
 		mmi.position = M.get("centre", Vector3.ZERO)
+		var fade: Vector2 = M.get("fade", Vector2.ZERO)
+		if fade != Vector2.ZERO:
+			# thins out by dither from fade.x to fade.y (per pixel distance); the block itself stops being drawn once
+			# its nearest corner is beyond fade.y
+			mmi.material_override = FarmPieces.crop_material(fade) if M.get("crop", false) else fade_material(M["fam"], fade)
+			mmi.visibility_range_end = fade.y + BLOCK * 0.5
+		if float(M.get("range_begin", 0.0)) > 0.0:
+			mmi.visibility_range_begin = float(M["range_begin"])
+			mmi.visibility_range_begin_margin = 6.0
 		if M.has("lod"):
 			if int(M["lod"]) == 0:
 				mmi.visibility_range_end = float(M["lod_range"])
@@ -306,6 +316,28 @@ func build(parent: Node3D) -> Dictionary:
 		heavy[top[k]] = per[top[k]]
 	report = {"heavy": heavy, "merged_meshes": meshes, "multimeshes": multis, "instances": inst, "tris": tris, "verts": verts, "placed": placed, "boxes": boxes, "missing": ZoneKits.missing.keys()}
 	return report
+
+
+static var _fade_mats := {}
+
+## a kit family's material for small scattered pieces: the same surface model and palette, dither-faded with distance
+func fade_material(fam: String, fade: Vector2) -> ShaderMaterial:
+	var key := fam + str(fade)
+	if _fade_mats.has(key) and is_instance_valid(_fade_mats[key]):
+		return _fade_mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/farmlands/farm_kit_fade.gdshader")
+	m.set_shader_parameter("u_map", ZoneKits.palette(fam) if fam != "farm" else FarmPieces.palette())
+	m.set_shader_parameter("u_has_map", true)
+	m.set_shader_parameter("u_vertex_colors", true)
+	m.set_shader_parameter("u_surf", InkLook.surf_texture(fam) if fam != "farm" else FarmPieces.surf())
+	m.set_shader_parameter("u_color", Vector3.ONE)
+	m.set_shader_parameter("u_baked", float(InkLook.BAKED.get(fam, 0.02)))
+	m.set_shader_parameter("u_out_max", 1.0e6)
+	m.set_shader_parameter("u_fade", fade)
+	InkLook._register(m, "surface", "world")
+	_fade_mats[key] = m
+	return m
 
 
 func material(fam: String) -> Material:

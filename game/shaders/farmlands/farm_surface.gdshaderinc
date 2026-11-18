@@ -5,7 +5,11 @@
 //                 the macro noise: their detail layers (surface.js DETAIL: albedo, gloss, normal) cross-fade, and
 //                 the class that wins the pixel gives roughness, gloss and the vegetation light wrap. Albedo is the
 //                 vertex colour (display value), as Inkbolt's code-built ground.
-//   FARM_WATER    the stream's surface: class 14 (water) on the vertex colour, a slow drift of the detail normal.
+//   FARM_WATER    the stream's surface: class 14 (water) on the vertex colour, a slow drift of the detail normal,
+//                 a light band and an ink line where the water meets the bank (water depth from the depth buffer)
+//   FARM_SWAY     crops: the plant bends in the wind (offset growing with the square of the height)
+//   FARM_FADE     small things (grass, crops, clutter): an ordered-dither fade between u_fade.x and u_fade.y metres
+//                 so they thin out instead of popping where their draw range ends
 // Map surfaces of the tactical look WITH Inkbolt's own sun shadow map (shadows.js + three.js r128 PCFSoftShadowMap).
 // This file is game/shaders/ink_surface.gdshaderinc (the port of surface.js, owned by the look stage) with three
 // additions, each marked "ZONE:" below; everything else is kept line for line so the two can be merged back:
@@ -106,6 +110,15 @@ uniform bool u_hide_mask = false;                             // clip vertices w
 
 varying float v_hull;
 varying vec3 v_wp;
+#ifdef FARM_SWAY
+uniform float u_sway = 0.05;   // FARM
+#endif
+#ifdef FARM_FADE
+uniform vec2 u_fade = vec2(1.0e6, 2.0e6);   // FARM
+#endif
+#ifdef FARM_WATER
+uniform sampler2D u_depth : hint_depth_texture, filter_nearest;   // FARM
+#endif
 #ifdef FARM_GROUND
 varying vec4 v_cw;   // FARM: class weights
 #endif
@@ -116,6 +129,13 @@ varying vec3 v_view;
 
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef FARM_SWAY
+	// FARM: wind, phase by the plant's place, strength by the square of the height above its foot
+	vec3 farm_o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float farm_h = max(VERTEX.y, 0.0);
+	VERTEX.xz += vec2(sin(u_time * 1.6 + farm_o.x * 0.21 + farm_o.z * 0.13), cos(u_time * 1.25 + farm_o.z * 0.19 - farm_o.x * 0.07)) * u_sway * farm_h * farm_h;
+	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
 #ifdef FARM_GROUND
 	v_cw = CUSTOM0;      // FARM
 #endif
@@ -436,7 +456,25 @@ void fragment() {
 	float a = 1.0;
 	// ZONE: 2. the sun shadow (three: receiveShadow ? getShadow(...) : 1.0, then the box-edge fade of surface.js LIGHT)
 	float zone_sh = zone_sun_shadow(v_wp, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+#ifdef FARM_FADE
+	// FARM: 4 x 4 ordered dither against the distance fade
+	float farm_f = clamp((length(v_wp - CAMERA_POSITION_WORLD) - u_fade.x) / max(u_fade.y - u_fade.x, 0.01), 0.0, 1.0);
+	ivec2 farm_p = ivec2(FRAGCOORD.xy) & ivec2(3);
+	const float FARM_BAYER[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
+	if (farm_f > (FARM_BAYER[farm_p.y * 4 + farm_p.x] + 0.5) / 16.0) discard;
+#endif
 	vec3 col = ib_fragment(UV, COLOR, NORMAL, VERTEX, v_wp, v_hull, FRAGCOORD.xy, VIEW_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, zone_sh, IB_INST, a);
+#ifdef FARM_WATER
+	// FARM: how deep the water is in front of what lies under it: a light band, then an ink line at the bank
+	float farm_dz = texture(u_depth, SCREEN_UV).r;
+	vec4 farm_vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, farm_dz, 1.0);
+	float farm_thick = (-farm_vp.z / farm_vp.w) - (-VERTEX.z);
+	float farm_rim = 1.0 - smoothstep(0.03, 0.12, farm_thick);
+	float farm_band = 1.0 - smoothstep(0.1, 0.6, farm_thick);
+	col = mix(col, vec3(0.80, 0.90, 0.88), farm_band * 0.5);
+	col = mix(col, u_ink, farm_rim);
+	ALPHA = 1.0;
+#endif
 	ALBEDO = ink_out(col);
 #ifdef INK_DECAL
 	ALPHA = a;

@@ -194,3 +194,10 @@ Every screen was opened and looked at side by side; the deviations still visible
 In the repository: docs/port-notes/proof/ui-*.jpg (thumbnail sheets, inventory 720 and 1080, skills, HUD hit, peek
 card, menus next to the in-game reference shots). Every pair was rendered by `scripts/bench/ui_bench.gd` and compared
 with `ui_proof.py` / `tools/sbs.py`; renders were made locally under /tmp/inkshot-render.lock (software Vulkan).
+
+## State at hand-off
+- Headless smoke test: `tools/gd.sh run -s res://../tools/scratch/ui/t_hud.gd` (HUD + menus API calls, no errors).
+- scripts/loot/loot_flow_test.gd drives the field kit with the older string commands; FieldKit keeps `_click(id)` /
+  `_act(what)` for it. That test could not be run: it loads scenes/levels/farmlands.tscn, and levels/farmlands.gd does
+  not compile at the moment (`Identifier not found: Fx`, line 427: the old Fx placeholder; not a UI file).
+- The AWS render farm was not used for this work: the session's permission system refused it; all renders were local.

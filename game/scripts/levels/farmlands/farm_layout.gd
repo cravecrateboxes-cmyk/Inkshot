@@ -7,6 +7,12 @@ extends RefCounted
 ## Deterministic: every random choice comes from seeded generators.
 
 const R90 := PI / 2.0
+## crops: the near plant (instanced, dither-faded over fade metres), row and plant spacing, the far row ridge
+const CROPS := {
+	"wheat": {"near": "farm:WheatClump", "row": 0.62, "step": 0.3, "fade": Vector2(48.0, 64.0), "far": "farm:WheatRow_far"},
+	"corn": {"near": "farm:CornPlant", "row": 0.95, "step": 0.42, "fade": Vector2(70.0, 90.0), "far": "farm:CornRow_far"},
+	"cabbage": {"near": "farm:CabbageHead", "row": 0.85, "step": 0.62, "fade": Vector2(70.0, 90.0), "far": ""},
+}
 ## the light stand-in of a wood tree beyond 190 m (the kit's own backdrop trees)
 const FAR_TREE := {"frontier:Grove_A": "frontier:Backdrop_Fir", "frontier:Grove_B": "frontier:Backdrop_Fir", "frontier:Pine_A": "frontier:Backdrop_PineLow",
 	"frontier:Pine_B": "frontier:Backdrop_Pine", "frontier:Pine_C": "frontier:Backdrop_Pine"}
@@ -167,9 +173,9 @@ func _village() -> void:
 	put("castle:Landmark_Well", S.x - 4.0, S.y + 1.0, 0.3, {"kind": "wall"})
 	# houses: [piece, x, z] facing the square
 	var houses := [
-		["frontier:Store", -62.0, 23.0], ["frontier:TradingPost", -27.0, 22.0], ["frontier:House", -70.0, 42.0],
+		["frontier:Smithy", -62.0, 23.0], ["frontier:Bunkhouse", -27.0, 22.0], ["frontier:House", -70.0, 42.0],
 		["frontier:Smithy", -69.0, 61.0], ["frontier:Office", -21.0, 31.0], ["frontier:CookShack", -22.0, 61.0],
-		["frontier:Cabin", -61.0, 76.0], ["frontier:House", -82.0, 24.0], ["frontier:Bunkhouse", -24.0, 4.0],
+		["frontier:Cabin", -61.0, 76.0], ["frontier:House", -82.0, 24.0], ["frontier:House", -24.0, 4.0],
 		["frontier:Stable", -64.0, 2.0],
 	]
 	for h: Array in houses:
@@ -177,7 +183,7 @@ func _village() -> void:
 		var z: float = h[2]
 		var yaw := snappedf(face(x, z, S.x, S.y), R90)
 		put(h[0], x, z, yaw, {"kind": "wall", "shade": 0.55})
-	put("frontier:Landmark_WaterTower", -86.0, 50.0, 0.4, {"kind": "wall", "shade": 0.5})
+	put("frontier:Landmark_Lookout", -86.0, 50.0, 0.4, {"kind": "wall", "shade": 0.5})
 	# market stalls and the things of a working square
 	put("castle:Stall_A", -53.0, 36.0, face(-53, 36, S.x, S.y), {"kind": "cover"})
 	put("castle:Stall_B", -55.0, 53.0, face(-55, 53, S.x, S.y), {"kind": "cover"})
@@ -204,7 +210,7 @@ func _village() -> void:
 
 # the mill on the stream by the east bridge, its wheel turning in the water
 func _mill() -> void:
-	put("frontier:Mill", 52.0, 52.0, face(52, 52, 40, 43) + 0.0, {"kind": "wall", "shade": 0.5})
+	put("frontier:Stable", 52.0, 52.0, face(52, 52, 40, 43) + 0.0, {"kind": "wall", "shade": 0.5})
 	put("frontier:LogPile", 60.0, 40.0, 0.3)
 	put("frontier:Firewood", 47.0, 61.0, 1.2)
 	put("frontier:Cart", 58.0, 63.0, 2.4)
@@ -226,31 +232,31 @@ func _fields() -> void:
 		var to_w := func(u: float, v: float) -> Vector2: return Vector2(cx + u * cs + v * sn, cz - u * sn + v * cs)
 		var row_yaw := -yaw
 		match crop:
-			"wheat", "corn":
-				var gap := 0.8 if crop == "wheat" else 1.05
-				var piece := "farm:WheatRow" if crop == "wheat" else "farm:CornRow"
-				var v := -hz + 1.4
-				while v < hz - 1.2:
-					var u := -hx + 1.6 + 4.0
-					while u < hx - 1.6 - 3.9:
-						var p: Vector2 = to_w.call(u, v)
-						if T.field_at(p.x, p.y) == fi and T.road_dist(p.x, p.y) > 5.0:
-							var po := {"kind": "none", "fit": "centre", "dy": -0.05, "shade": 0.0}
-							if crop == "wheat":
-								po["lod"] = ["farm:WheatRow_far", 110.0]
-							put(piece, p.x, p.y, row_yaw + (PI if rng.randf() < 0.5 else 0.0), po)
-						u += 8.0
+			"wheat", "corn", "cabbage":
+				# rows of plants over the furrows (instanced; built like the kit's grass blades), dither-faded between
+				# NEAR_FADE metres; beyond, a light row ridge per 8 m that reads as the field's stripes from afar
+				var C: Dictionary = CROPS[crop]
+				var gap: float = C["row"]
+				var step: float = C["step"]
+				var near: Vector2 = C["fade"]
+				var v := -hz + gap * 0.8
+				while v < hz - gap * 0.6:
+					var u := -hx + 1.2
+					while u < hx - 1.2:
+						var p: Vector2 = to_w.call(u + rng.randf_range(-0.06, 0.06) * step, v + rng.randf_range(-0.05, 0.05))
+						if T.field_at(p.x, p.y) == fi and T.road_dist(p.x, p.y) > 4.0:
+							put(C["near"], p.x, p.y, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.02, "shade": 0.0,
+								"no_shadow": true, "s": rng.randf_range(0.88, 1.12), "block": 40.0, "fade": near, "crop": true})
+						u += step
+					if String(C["far"]) != "":
+						var uf := -hx + 1.2 + 4.0
+						while uf < hx - 1.2 - 3.9:
+							var pf: Vector2 = to_w.call(uf, v)
+							if T.field_at(pf.x, pf.y) == fi and T.road_dist(pf.x, pf.y) > 5.0:
+								put(C["far"], pf.x, pf.y, row_yaw, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.05, "shade": 0.0, "no_shadow": true,
+									"block": 40.0, "range_begin": near.y - 8.0})
+							uf += 8.0
 					v += gap
-			"cabbage":
-				var v2 := -hz + 1.3
-				while v2 < hz - 1.0:
-					var u2 := -hx + 1.3
-					while u2 < hx - 1.0:
-						var p2: Vector2 = to_w.call(u2 + rng.randf_range(-0.08, 0.08), v2)
-						if T.field_at(p2.x, p2.y) == fi:
-							put("farm:Cabbage", p2.x, p2.y, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.85, 1.15), "block": 40.0, "range": 170.0})
-						u2 += 0.95
-					v2 += 1.1
 			"pasture":
 				for k in 7:
 					var p3: Vector2 = to_w.call(rng.randf_range(-hx + 3, hx - 3), rng.randf_range(-hz + 3, hz - 3))
@@ -306,7 +312,7 @@ func _stream() -> void:
 				if T.road_dist(p.x, p.y) > 6.0 and FarmTerrain.outside(p.x, p.y) < 10.0:
 					var roll := rng.randf()
 					if roll < 0.55:
-						put("windfarm:Rushes", p.x, p.y, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.1, "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.9, 1.4), "range": 160.0})
+						put("windfarm:Rushes", p.x, p.y, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.1, "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.9, 1.4), "block": 40.0, "fade": Vector2(110.0, 140.0)})
 					elif roll < 0.68:
 						put(["frontier:Boulder_A", "frontier:Boulder_B", "windfarm:Boulders"][rng.randi() % 3], p.x, p.y, rng.randf() * TAU, {"kind": "cover", "dy": -0.25})
 			s += 2.2 + rng.randf() * 2.5
@@ -330,7 +336,6 @@ func _windmills() -> void:
 	put("windfarm:Bags", -118.0, -54.0, 1.1)
 	put("windfarm:Pallets", -112.0, -50.0, 0.2)
 	put("windfarm:Gen", -142.0, 4.0, -R90)
-	put("windfarm:SignBoard", -110.0, -10.0, face(-110, -10, -90, 10))
 	put("windfarm:TowerSec", -147.0, -46.0, 0.15, {"kind": "cover", "shade": 0.5})
 	put("windfarm:Blade", -112.0, -86.0, 0.35, {"kind": "cover", "shade": 0.4})
 	for t: Array in [[-104.0, -64.0], [-148.0, 20.0], [-120.0, 44.0], [-152.0, -78.0], [-108.0, -20.0], [-140.0, 46.0], [-98.0, -40.0]]:
@@ -442,7 +447,7 @@ func _factory() -> void:
 	put("nuclearplant:GuardHut", F.x + 9.0, F.y + 40.0, PI, {"kind": "wall"})
 	for k in 4:
 		put("nuclearplant:PipeBridge", F.x + 20.0 + k * 6.0, F.y - 6.0, 0.0, {"kind": "cover"})
-	put("railyard:WaterTower", F.x - 44.0, F.y - 22.0, 0.0, {"kind": "wall"})
+	put("nuclearplant:Tanks", F.x - 44.0, F.y - 22.0, R90, {"kind": "wall", "shade": 0.5})
 	# rail spur along the yard's south side
 	var ry := F.y + 31.0
 	for k in range(-22, 23):
@@ -532,7 +537,7 @@ func _evac() -> void:
 # the drop knoll: a signpost, a stone wall stub, boulders
 func _drop() -> void:
 	var D := Vector2(FarmPlan.DROP.x, FarmPlan.DROP.z)
-	put("frontier:Signpost", D.x + 5.0, D.y - 3.0, 0.4)
+	put("frontier:Signpost", D.x + 7.0, D.y + 5.0, 0.4)
 	run(["windfarm:StoneWall_A", "windfarm:StoneWall_B", "windfarm:StoneWall_A"], Vector2(D.x + 8, D.y + 6), Vector2(D.x + 20, D.y - 4), 1.0)
 	put("windfarm:StoneWall_End", D.x + 21.0, D.y - 5.0, along(Vector2(D.x + 8, D.y + 6), Vector2(D.x + 20, D.y - 4)))
 	for b: Array in [[D.x - 9.0, D.y - 4.0], [D.x - 14.0, D.y + 6.0], [D.x + 12.0, D.y - 14.0], [D.x - 4.0, D.y - 22.0], [D.x + 26.0, D.y - 20.0]]:
@@ -787,14 +792,12 @@ func _meadow() -> void:
 			var pick := ""
 			if nz > 0.35 and h < 0.55:
 				pick = ["windfarm:Flowers_A", "windfarm:Flowers_B"][rng.randi() % 2]
-			elif nz2 > 0.55 and h < 0.4:
-				pick = "windfarm:Bracken"
 			elif h < 0.62:
 				pick = ["windfarm:Sward_A", "windfarm:Sward_B", "windfarm:Sward_A"][rng.randi() % 3]
 			elif h < 0.68:
 				pick = ["windfarm:Tussock_A", "windfarm:Tussock_B"][rng.randi() % 2]
 			if pick != "":
-				put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.04, "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.95, 1.35), "block": 40.0, "range": 85.0})
+				put(pick, jx, jz, rng.randf() * TAU, {"kind": "none", "multi": true, "fit": "centre", "dy": -0.04, "shade": 0.0, "no_shadow": true, "s": rng.randf_range(0.95, 1.35), "block": 40.0, "fade": Vector2(62.0, 82.0)})
 				n += 1
 			z += 2.0
 		x += 2.0
@@ -820,11 +823,19 @@ func _garrisons() -> void:
 		var x: float = g[2]
 		var z: float = g[3]
 		# step off any box the post landed in
-		var tries := 0
-		while not clear(x, z, 0.8, 0.0) and tries < 12:
-			x += rng.randf_range(-3.0, 3.0)
-			z += rng.randf_range(-3.0, 3.0)
-			tries += 1
+		if not clear(x, z, 0.9, 0.0):
+			var found := false
+			for r in range(2, 30, 2):
+				for k in 12:
+					var tx: float = x + cos(TAU * k / 12.0) * r
+					var tz: float = z + sin(TAU * k / 12.0) * r
+					if clear(tx, tz, 0.9, 0.0):
+						x = tx
+						z = tz
+						found = true
+						break
+				if found:
+					break
 		fw.garrisons.append({"area": g[0], "type": g[1], "x": x, "z": z, "yaw": face(x, z, FarmPlan.DROP.x, FarmPlan.DROP.z) + PI * 0.0 if g[0] < 2 else atan2(x - cx, z - cz) + PI})
 
 

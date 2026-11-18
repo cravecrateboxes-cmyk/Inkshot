@@ -399,8 +399,10 @@ func paint() -> void:
 						fc = soil_a.lerp(soil_b, 0.5 + 0.5 * sin(uv.y * TAU / 1.1)).lerp(soil_a, 0.25 * f)
 						fw = Color(0.0, 1.0, 0.0, 0.0)
 					"wheat", "corn":
-						fc = stubble.lerp(soil_a, 0.35 + 0.25 * sin(uv.y * TAU / 1.1))
-						fw = Color(0.25, 0.75, 0.0, 0.0)
+						# furrows under the rows (the plants stand on the ridges)
+						var rowp := 0.62 if crop == "wheat" else 0.95
+						fc = soil_a.lerp(soil_b, 0.5 + 0.5 * sin(uv.y * TAU / rowp)).lerp(stubble, 0.18 + 0.1 * f)
+						fw = Color(0.0, 1.0, 0.0, 0.0)
 					"cabbage":
 						fc = soil_a.lerp(soil_b, 0.4 + 0.3 * f)
 						fw = Color(0.1, 0.9, 0.0, 0.0)

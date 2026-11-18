@@ -481,6 +481,10 @@ static func _bone_name(sk: Skeleton3D, clean: String) -> String:
 
 func _shoot(spec: Dictionary, shot: Dictionary) -> void:
 	var c: Dictionary = shot["cam"]
+	if _arg("debug", "") != "" and ai.rig != null:
+		for id: String in ai.rig.live:
+			var R: Variant = ai.rig.live[id]
+			print("shot ", shot["file"], " rig ", id, " root ", R.root.global_position, " vis ", R.root.is_visible_in_tree(), " cam at ", c["at"])
 	var pos := Vector3(c["pos"][0], c["pos"][1], c["pos"][2])
 	var at := Vector3(c["at"][0], c["at"][1], c["at"][2])
 	cam.global_position = pos
