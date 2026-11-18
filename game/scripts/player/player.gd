@@ -5,6 +5,7 @@ extends CharacterBody3D
 signal state_changed(new_state: String)
 signal health_changed(hp: float, max_hp: float)
 signal downed
+signal damaged(amount: float, from: Node)   ## after the damage filter; the HUD shows the hit direction
 
 const VIEWMODEL := preload("res://scripts/weapons/viewmodel.gd")
 const WEAPONS := preload("res://scripts/weapons/weapon_system.gd")
@@ -85,6 +86,7 @@ var grapple_cd := 0.0
 var spawn_point := Vector3.ZERO
 var hp := 100.0
 var since_hit := 99.0
+var damage_filter := Callable()   ## optional (amount: float) -> float: shield / armour (scripts/loot/loot_manager.gd)
 var vm: Node3D
 var weapons: Node
 var look_delta := Vector2.ZERO
@@ -555,6 +557,9 @@ func take_damage(amount: float, _from: Node = null) -> void:
 		return
 	if piloting:
 		amount *= 0.25
+	if damage_filter.is_valid():
+		amount = damage_filter.call(amount)
+	damaged.emit(amount, _from)
 	hp -= amount
 	since_hit = 0.0
 	health_changed.emit(hp, max_hp)
