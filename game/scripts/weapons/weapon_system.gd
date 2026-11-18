@@ -34,6 +34,12 @@ var ads := 0.0
 var recoil_pitch := 0.0
 var sim_input := false         # tests drive fire()/reload() directly
 var rng := RandomNumberGenerator.new()
+## Run modifiers (upgrade cards, BOLT, skills later).
+var dmg_mul := 1.0
+var reload_mul := 1.0
+var mag_mul := 1.0
+var rof_mul := 1.0
+var override_def := {}         ## while piloting BOLT: the mech cannon replaces the gun in hand
 
 
 func _ready() -> void:
@@ -55,7 +61,13 @@ func setup(p: CharacterBody3D, camera: Camera3D, viewmodel: Node3D, ids: Array, 
 
 
 func def(id := "") -> Dictionary:
+	if id == "" and not override_def.is_empty():
+		return override_def
 	return defs.get(cur if id == "" else id, {})
+
+
+func mag_size(d: Dictionary) -> int:
+	return int(round(float(d.get("mag", 0)) * mag_mul))
 
 
 func give(id: String) -> void:
@@ -176,11 +188,15 @@ func fire() -> bool:
 	var d := def()
 	if d.is_empty() or cool > 0.0 or swap_t > 0.0 or reloading > 0.0 or melee_t >= 0.0:
 		return false
+	if not override_def.is_empty():
+		cool = float(d.get("cycle", 0.2))
+		_shoot_override(d)
+		return true
 	var g: Dictionary = guns[cur]
 	if int(g.mag) <= 0:
 		reload()
 		return false
-	cool = float(d.get("cycle", 0.2))
+	cool = float(d.get("cycle", 0.2)) / rof_mul
 	var fm: String = d.get("fire", "semi")
 	if fm == "burst":
 		burst_left = int(d.get("burst", 3)) - 1
@@ -214,6 +230,14 @@ func _shoot_one() -> void:
 		vm.play("Fire", true)
 	fired.emit(cur)
 	ammo_changed.emit()
+
+
+func _shoot_override(d: Dictionary) -> void:
+	for i in int(d.get("pellets", 1)):
+		_hitscan(d)
+	recoil_pitch += float(d.get("recoil", 1.0))
+	cam.get_parent().rotation.x += deg_to_rad(float(d.get("recoil", 1.0)))
+	fired.emit("bolt")
 
 
 func _aim_dir(spread_deg: float) -> Vector3:
@@ -255,7 +279,7 @@ func _deliver(box: Area3D, d: Dictionary, point: Vector3, normal: Vector3, dist:
 	if not is_instance_valid(target):
 		return
 	var part: String = box.get_meta("part", "body")
-	var dmg := float(d.get("damage", 10))
+	var dmg := float(d.get("damage", 10)) * dmg_mul
 	var crit := false
 	if part == "core":
 		dmg *= float(d.get("coreMul", 1.75))
@@ -280,9 +304,9 @@ func _launch(d: Dictionary) -> void:
 func reload() -> void:
 	var d := def()
 	var g: Dictionary = guns.get(cur, {})
-	if g.is_empty() or reloading > 0.0 or int(g.mag) >= int(d.get("mag", 0)) or int(g.reserve) <= 0:
+	if g.is_empty() or reloading > 0.0 or int(g.mag) >= mag_size(d) or int(g.reserve) <= 0:
 		return
-	reloading = float(d.get("reload", 1.5))
+	reloading = float(d.get("reload", 1.5)) * reload_mul
 	burst_left = 0
 	if vm:
 		var clip: float = vm.clip_length("Reload")
@@ -292,7 +316,7 @@ func reload() -> void:
 func _finish_reload() -> void:
 	var d := def()
 	var g: Dictionary = guns[cur]
-	var need := int(d.get("mag", 0)) - int(g.mag)
+	var need := mag_size(d) - int(g.mag)
 	var take: int = min(need, int(g.reserve))
 	g.mag = int(g.mag) + take
 	g.reserve = int(g.reserve) - take

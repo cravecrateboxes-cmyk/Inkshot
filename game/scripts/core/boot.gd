@@ -7,7 +7,7 @@ const KEYS := {
 	"pause": [KEY_ESCAPE], "feedback": [KEY_F8], "restart": [KEY_F5],
 	"reload": [KEY_R], "weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3],
 	"grenade": [KEY_G], "melee": [KEY_V], "interact": [KEY_E], "field_kit": [KEY_TAB], "ping": [KEY_Z],
-	"respawn_camp": [KEY_F6], "debug_next_gun": [KEY_BRACKETRIGHT], "debug_prev_gun": [KEY_BRACKETLEFT],
+	"respawn_camp": [KEY_F6], "call_bolt": [KEY_B], "debug_next_gun": [KEY_BRACKETRIGHT], "debug_prev_gun": [KEY_BRACKETLEFT],
 }
 const MOUSE := {"fire": MOUSE_BUTTON_LEFT, "aim": MOUSE_BUTTON_RIGHT, "weapon_next": MOUSE_BUTTON_WHEEL_DOWN, "weapon_prev": MOUSE_BUTTON_WHEEL_UP, "ping": MOUSE_BUTTON_MIDDLE}
 const PAD_BUTTONS := {

@@ -88,6 +88,7 @@ var since_hit := 99.0
 var vm: Node3D
 var weapons: Node
 var look_delta := Vector2.ZERO
+var piloting := false            ## inside BOLT: heavy, no parkour, armoured
 ## Starting loadout for the test course (Inkbolt ids). Level sets the slot count (3 from LV 10).
 @export var start_weapons: Array[String] = ["rivet", "scrapper", "pip", "frag", "dagger"]
 @export var player_level := 10
@@ -260,7 +261,7 @@ func _do_ground_air(dt: float) -> void:
 		coyote = coyote_time
 		air_jumps = 1
 		last_wall = null
-		var target := wish * (crouch_speed if _crouch_held() else run_speed)
+		var target := wish * (6.5 if piloting else (crouch_speed if _crouch_held() else run_speed))
 		var hv := Vector3(velocity.x, 0, velocity.z)
 		# Friction only above target speed from momentum, so landing from a slide-hop keeps flow briefly.
 		if wish == Vector3.ZERO:
@@ -272,7 +273,7 @@ func _do_ground_air(dt: float) -> void:
 		velocity.x = hv.x
 		velocity.z = hv.z
 		_set_state("ground")
-		if _crouch_held() and h_speed() >= slide_min_speed:
+		if _crouch_held() and h_speed() >= slide_min_speed and not piloting:
 			_start_slide()
 			return
 	else:
@@ -292,7 +293,7 @@ func _do_ground_air(dt: float) -> void:
 		if coyote > 0.0:
 			_jump(jump_velocity)
 			coyote = 0.0
-		elif air_jumps > 0 and not _try_mantle():
+		elif air_jumps > 0 and not piloting and not _try_mantle():
 			air_jumps -= 1
 			# Double jump redirects toward input so it can turn corners.
 			var wish2 := wish_dir()
@@ -378,6 +379,8 @@ func _wall_probe() -> Dictionary:
 
 
 func _try_start_wallrun() -> void:
+	if piloting:
+		return
 	if wall_lock > 0.0 or h_speed() < wallrun_min_speed or _move_input().y < 0.3:
 		return
 	var hit := _wall_probe()
@@ -419,6 +422,8 @@ func _end_wallrun() -> void:
 
 
 func _try_mantle() -> bool:
+	if piloting:
+		return false
 	var space := get_world_3d().direct_space_state
 	var fwd := -transform.basis.z
 	fwd.y = 0
@@ -468,7 +473,7 @@ func _try_grapple() -> void:
 	if state == "grapple":
 		_end_grapple()
 		return
-	if grapple_cd > 0.0:
+	if grapple_cd > 0.0 or piloting:
 		return
 	var from := cam.global_position
 	var to := from - cam.global_transform.basis.z * grapple_range
@@ -522,7 +527,7 @@ func _camera(dt: float) -> void:
 		var side := transform.basis.x.dot(wall_normal)
 		tilt = -sign(side) * deg_to_rad(wallrun_tilt_deg)
 	cam.rotation.z = lerp_angle(cam.rotation.z, tilt, 10.0 * dt)
-	var eye := EYE_CROUCH if state == "slide" else EYE_STAND
+	var eye := EYE_CROUCH if state == "slide" else (3.6 if piloting else EYE_STAND)
 	head.position.y = lerp(head.position.y, eye, 14.0 * dt)
 	var kick: float = clamp((velocity.length() - run_speed) / 12.0, 0.0, 1.0) * fov_speed_kick
 	var zoom: float = cam.get_meta("ads_zoom", 1.0)
@@ -548,6 +553,8 @@ func _camera(dt: float) -> void:
 func take_damage(amount: float, _from: Node = null) -> void:
 	if hp <= 0.0:
 		return
+	if piloting:
+		amount *= 0.25
 	hp -= amount
 	since_hit = 0.0
 	health_changed.emit(hp, max_hp)

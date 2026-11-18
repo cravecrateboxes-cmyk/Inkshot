@@ -4,6 +4,7 @@ extends CharacterBody3D
 
 signal died(enemy: Node)
 signal spotted_player(enemy: Node)
+signal plate_off(enemy: Node, at: Vector3)
 
 const BOTS := preload("res://assets/models/fps-bots.glb")
 const HITBOX_LAYER := 8
@@ -145,6 +146,7 @@ func take_hit(hit: Dictionary) -> void:
 	if part == "core" and plates > 0:
 		dmg /= 1.75
 		plates -= 1
+		plate_off.emit(self, hit.point)
 		Fx.label(get_tree().current_scene, hit.point, "PLATE OFF", 1.2, Color(0.6, 0.85, 1.0))
 	if is_instance_valid(shielded_by) and shielded_by != self and not hit.get("splash", false):
 		dmg *= 0.3

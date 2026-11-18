@@ -2,7 +2,7 @@
 config_version=5
 
 [application]
-run/main_scene="res://scenes/test/movement_course.tscn"
+run/main_scene="res://scenes/levels/farmlands.tscn"
 config/name="Inkshot"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
