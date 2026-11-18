@@ -107,10 +107,37 @@ pixel difference) and `tools/sbs.py` against reference/shots; thumbs: `ui_thumb_
   so the Godot screens are driven by the same data as the captured ones.
 
 ## Results (flat #5A7896 backdrop, both sides; Inkbolt capture left, Godot right; pixel statistics from ui_proof.py)
-RESULTS_TABLE
+| screen (1280 x 720) | px > 8/255 | px > 32/255 | mean |
+|---|---|---|---|
+| hud-fight | 2.75% | 1.76% | 1.27 |
+| hud-fight-hit | 3.14% | 2.07% | 1.75 |
+| hud-hurt | 3.30% | 2.09% | 1.64 |
+| peek-gun | 5.88% | 2.24% | 2.07 |
+| peek-item | 5.32% | 2.01% | 1.93 |
+| inventory | 25.71% | 8.44% | 8.94 |
+| card-gun-slot0 | 39.69% | 17.04% | 15.83 |
+| card-gun-backpack | 27.85% | 9.92% | 10.02 |
+| card-empty-chip | 27.25% | 9.99% | 9.00 |
+| card-epic-mag | 32.29% | 14.35% | 14.17 |
+| card-legendary-vest | 31.91% | 15.46% | 15.21 |
+| card-rare-shield | 32.13% | 15.49% | 14.82 |
+| card-legendary-scope | 31.56% | 13.81% | 13.52 |
+| skills | 18.72% | 6.59% | 6.84 |
+| skills-spent | 20.68% | 7.38% | 7.24 |
+| character | 18.80% | 6.84% | 7.31 |
+| pause | 12.34% | 6.04% | 6.33 |
+| settings | 17.41% | 4.70% | 6.60 |
+| results | 19.36% | 6.92% | 7.94 |
+| fail | 10.26% | 4.22% | 4.07 |
+| title-continue | 9.09% | 5.38% | 5.75 |
+| level-intro | 7.85% | 6.89% | 5.60 |
+| loader | 10.09% | 7.28% | 6.32 |
+| field kit at 1920 x 1080: inventory / gun card / epic mag card / skills / character | 22.7 / 33.7 / 26.4 / 12.1 / 10.2 % | 5.9 / 11.7 / 9.4 / 3.6 / 3.1 % | 7.4 / 12.3 / 10.4 / 4.4 / 4.2 |
+| 60 HUD states (hud-v-*: shield tiers, health, stamina, weapon / prompt states, xp, hit markers, toasts, ticker, calls, notice, pickup, use, kit, elim, cloak, scope, hurt, dim, slots, 11 loot cards) | each < 5 % | each < 1.8 % | average 0.92 |
+
 
 Thumbnails (InkThumbs, the real models through InkLook, thumbs.js pipeline) against Inkbolt's own exported pictures
-(reference/shots/fieldkit/thumbs, 102 pictures): THUMBS_LINE
+(reference/shots/fieldkit/thumbs, 102 pictures): 102 of 102 drawn; mean colour difference 0.69/255 (worst 5.9, triplet@orange), silhouette pixels differing 0.37 % on average; 95 identical in size, longtom 1 px wider, epic / legendary shield cells 1-3 px smaller.
 
 What the pixel numbers mean: almost all remaining difference on the field-kit screens is the #fkInk wobble filter on the
 frames (an SVG turbulence displacement the painter reproduces with its own noise, so edges sit 1-2 px apart), JPEG-level
@@ -162,3 +189,8 @@ Every screen was opened and looked at side by side; the deviations still visible
   hud.loot(item, note) when convenient.
 - weapons: publish the reload / spread / scope values (ws.state, ws.t / ws.reloadT, W.spread, ws.scopeK) as the HUD
   example above reads them.
+
+## Proof images
+In the repository: docs/port-notes/proof/ui-*.jpg (thumbnail sheets, inventory 720 and 1080, skills, HUD hit, peek
+card, menus next to the in-game reference shots). Every pair was rendered by `scripts/bench/ui_bench.gd` and compared
+with `ui_proof.py` / `tools/sbs.py`; renders were made locally under /tmp/inkshot-render.lock (software Vulkan).
