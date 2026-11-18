@@ -16,7 +16,10 @@ const WEAPONS := preload("res://scripts/weapons/weapon_system.gd")
 @export var regen_rate := 18.0
 
 @export_group("Ground")
-@export var run_speed := 8.5
+@export var run_speed := 8.5          ## top ground speed (sprint); thresholds for slide / air keep using it
+@export var walk_speed := 6.0         ## player.js MOVE.walk
+@export var sprint_speed := 8.5       ## player.js MOVE.sprint (8.4) rounded to the owner's tuned run speed
+@export var stamina_secs := 4.0       ## player.js MOVE.stamina: seconds of sprint
 @export var ground_accel := 70.0
 @export var ground_friction := 9.0
 @export var crouch_speed := 4.0
@@ -60,12 +63,12 @@ const WEAPONS := preload("res://scripts/weapons/weapon_system.gd")
 
 @export_group("Camera")
 @export var mouse_sens := 0.0022
-@export var base_fov := 72.0   ## vertical degrees (about 103 horizontal at 16:9)
+@export var base_fov := 67.673 ## vertical degrees: Inkbolt's 100 horizontal at 16:9 (recomputed for the window aspect)
 @export var fov_speed_kick := 12.0
 
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.0
-const EYE_STAND := 1.62
+const EYE_STAND := 1.55   ## player.js MOVE.eye
 const EYE_CROUCH := 0.85
 
 var state := "ground"
@@ -92,15 +95,43 @@ var weapons: Node
 var look_delta := Vector2.ZERO
 var _fov_base := 72.0
 var piloting := false            ## inside BOLT: heavy, no parkour, armoured
+# player.js / game.js feel: sprint + stamina, head bob, landing dip + kick, camera roll, trauma shake, death tip
+var sprinting := false
+var stamina := 4.0
+var stamina_max := 4.0
+var stamina_rest := 0.0
+var bob_t := 0.0
+var bob := 0.0
+var dip := 0.0
+var land_kick := 0.0
+var fall_start_y := 0.0
+var cam_roll := 0.0
+var trauma := 0.0                ## game.js G.trauma (0..1), shake = trauma^2
+var shake := 0.0                 ## game.js G.shake (degrees of random jitter)
+var shake_on := true             ## settings.shake
+var head_bob_on := true          ## settings.headBob
+var alive := true
+var dead_t := 0.0
+var protect := 0.0               ## seconds of spawn protection (game.js respawn: 2 s)
+var killer := ""
+var cam_offset := Vector2.ZERO   ## pitch / yaw added on top of recoil by scripts/weapons/weapon_system.gd
+var _t_all := 0.0
+var _step_i := 0
+var _was_floor := true
+var _fov_ready := false
+signal died(killer: String)
+signal footstep(sprint: bool)
 ## Starting loadout for the test course (Inkbolt ids). Level sets the slot count (3 from LV 10).
 @export var start_weapons: Array[String] = ["rivet", "scrapper", "pip", "frag", "dagger"]
 @export var player_level := 10
 
 ## Input can be driven by code (tests, replays); when sim_input is true, real input is ignored.
 var sim_input := false
+var auto_respawn := true         ## old levels / tests: respawn at once; the Farmlands level runs Inkbolt's 3 s death sequence
 var sim_move := Vector2.ZERO
 var sim_jump := false
 var sim_crouch := false
+var sim_sprint := false
 var sim_grapple := false
 
 @onready var head: Node3D = $Head
@@ -213,6 +244,13 @@ func h_speed() -> float:
 
 
 func _physics_process(dt: float) -> void:
+	if not alive:
+		velocity.x = 0.0; velocity.z = 0.0
+		velocity.y -= gravity * dt
+		move_and_slide()
+		_camera(dt)
+		return
+	_stamina(dt)
 	slide_cd = max(0.0, slide_cd - dt)
 	grapple_cd = max(0.0, grapple_cd - dt)
 	wall_lock = max(0.0, wall_lock - dt)
@@ -222,6 +260,11 @@ func _physics_process(dt: float) -> void:
 	if _grapple_pressed():
 		_try_grapple()
 
+	var y_before := global_position.y
+	if _was_floor:
+		fall_start_y = y_before
+	else:
+		fall_start_y = maxf(fall_start_y, y_before)
 	match state:
 		"mantle":
 			_do_mantle(dt)
@@ -238,6 +281,7 @@ func _physics_process(dt: float) -> void:
 
 	move_and_slide()
 	_post_move(dt)
+	_feel(dt)
 	_camera(dt)
 	if global_position.y < -30:
 		respawn()
@@ -249,7 +293,8 @@ func _do_ground_air(dt: float) -> void:
 		coyote = coyote_time
 		air_jumps = 1
 		last_wall = null
-		var target := wish * (6.5 if piloting else (crouch_speed if _crouch_held() else run_speed))
+		var aim_k := 0.7 if aiming() else 1.0
+		var target := wish * (6.5 if piloting else (crouch_speed if _crouch_held() else (sprint_speed if sprinting else walk_speed)) * aim_k)
 		var hv := Vector3(velocity.x, 0, velocity.z)
 		# Friction only above target speed from momentum, so landing from a slide-hop keeps flow briefly.
 		if wish == Vector3.ZERO:
@@ -296,6 +341,7 @@ func _do_ground_air(dt: float) -> void:
 
 func _jump(v: float) -> void:
 	velocity.y = v
+	Sfx.play("step", {"gain": 1.4})
 	jump_buf = 0.0
 	_set_state("air")
 
@@ -307,6 +353,9 @@ func _start_slide() -> void:
 		slide_cd = slide_boost_cooldown
 	_set_crouch(true)
 	_set_state("slide")
+	sprinting = false
+	Sfx.play("shove", {"pitch": 0.65, "gain": 1.2})
+	add_trauma(0.12)
 
 
 func _do_slide(dt: float) -> void:
@@ -514,16 +563,42 @@ func _camera(dt: float) -> void:
 	if state == "wallrun":
 		var side := transform.basis.x.dot(wall_normal)
 		tilt = -sign(side) * deg_to_rad(wallrun_tilt_deg)
-	cam.rotation.z = lerp_angle(cam.rotation.z, tilt, 10.0 * dt)
-	var eye := EYE_CROUCH if state == "slide" else (3.6 if piloting else EYE_STAND)
+	# game.js: the roll leans into slides and slightly into strafes; wall-runs tilt toward the wall
+	var right_v := velocity.dot(global_transform.basis.x)
+	cam_roll += (((-0.07 if state == "slide" else 0.0) - right_v * 0.0035) - cam_roll) * minf(1.0, dt * 8.0)
+	_t_all += dt
+	shake = maxf(0.0, shake - dt / 0.25 * maxf(shake, 0.3))
+	trauma = maxf(0.0, trauma - dt * 1.6)
+	var tr := trauma * trauma if shake_on else 0.0
+	var sh := deg_to_rad(shake) if shake_on else 0.0
+	var tt := _t_all * 31.0
+	var nx := sin(tt * 1.3) * cos(tt * 0.7)
+	var ny := sin(tt * 1.1 + 2.0) * cos(tt * 0.9)
+	var nr := sin(tt * 0.8 + 4.0)
+	var tip := minf(1.0, dead_t / 0.5) if not alive else 0.0
+	cam_offset = Vector2((randf() - 0.5) * sh * 2.0 + ny * tr * 0.05 - tip * 0.2 - land_kick * 0.025,
+		(randf() - 0.5) * sh * 2.0 + nx * tr * 0.05)
+	cam.rotation.z = lerp_angle(cam.rotation.z, tilt, 10.0 * dt) if tilt != 0.0 else cam_roll
+	cam.rotation.z += tip * 0.5 + nr * tr * 0.06
+	var eye := EYE_CROUCH if state == "slide" else (3.6 if piloting else (1.0 if (_crouch_held() and is_on_floor()) else EYE_STAND))
 	head.position.y = lerp(head.position.y, eye, 14.0 * dt)
-	var kick: float = clamp((velocity.length() - run_speed) / 12.0, 0.0, 1.0) * fov_speed_kick
-	# the aim zoom comes from the weapons (Inkbolt eases s.aim itself and applies the zoom at once)
+	cam.position.y = -dip + (bob if (head_bob_on and state != "slide") else 0.0) - tip * 1.1
+	var kick: float = clamp((velocity.length() - sprint_speed - 1.5) / 12.0, 0.0, 1.0) * fov_speed_kick
+	# Inkbolt: 100 degrees HORIZONTAL; the aim zoom and the sprint / slide widen come from the weapons (fov_mul)
+	var vp := get_viewport()
+	if vp != null:
+		var sz := vp.get_visible_rect().size
+		base_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(50.0)) / maxf(0.5, sz.x / maxf(1.0, sz.y))))
 	var zoom: float = cam.get_meta("ads_zoom", 1.0)
+	if not _fov_ready:
+		_fov_base = base_fov; _fov_ready = true
 	_fov_base = lerp(_fov_base, base_fov + kick, 12.0 * dt)
 	cam.fov = _fov_base * zoom
 	look_delta = Vector2.ZERO
 	since_hit += dt
+	protect = maxf(0.0, protect - dt)
+	if not alive:
+		dead_t += dt
 	if since_hit > regen_delay and hp < max_hp and hp > 0.0:
 		hp = min(max_hp, hp + regen_rate * dt)
 		health_changed.emit(hp, max_hp)
@@ -538,8 +613,64 @@ func _camera(dt: float) -> void:
 		rope.scale = Vector3(1, 1, len)
 
 
+## game.js G.addTrauma
+func add_trauma(t: float) -> void:
+	trauma = minf(1.0, trauma + t)
+
+
+func aiming() -> bool:
+	if weapons == null:
+		return false
+	var w: Variant = weapons.get("ws")
+	return w is Dictionary and float((w as Dictionary).get("aim", 0.0)) > 0.5
+
+
+func _sprint_held() -> bool:
+	return sim_sprint if sim_input else Input.is_action_pressed("sprint")
+
+
+## player.js: stamina / sprint (sprint only forward, never while aiming or swinging)
+func _stamina(dt: float) -> void:
+	stamina_max = stamina_secs
+	var mv := _move_input()
+	var melee := false
+	if weapons != null and weapons.get("ws") is Dictionary:
+		melee = InkWeapons.truthy((weapons.ws as Dictionary).get("melee", null))
+	var want := _sprint_held() and mv.y > 0.2 and not aiming() and not melee and state in ["ground", "air"] and not piloting
+	if want and stamina > 0.0:
+		sprinting = true; stamina = maxf(0.0, stamina - dt); stamina_rest = 0.0
+	else:
+		sprinting = false; stamina_rest += dt
+		if stamina_rest >= 1.0:
+			stamina = minf(stamina_max, stamina + stamina_max / 2.0 * dt)
+
+
+## player.js: landing dip + kick, head bob and footsteps
+func _feel(dt: float) -> void:
+	var on := is_on_floor()
+	if on and not _was_floor:
+		var fell := maxf(0.0, fall_start_y - global_position.y)
+		dip = minf(0.12, fell * 0.04 + 0.02)
+		land_kick = minf(1.0, 0.25 + fell * 0.4)
+		Sfx.play("land", {"gain": minf(1.0, 0.4 + fell * 0.3)})
+	_was_floor = on
+	dip = maxf(0.0, dip - dt * (0.12 / 0.2))
+	var hs := h_speed()
+	if on and hs > 1.0 and state != "slide":
+		bob_t += dt * hs * 1.15
+		bob = sin(bob_t * 2.0) * (0.020 if sprinting else 0.012)
+		var k := int(floor(bob_t / PI))
+		if k != _step_i:
+			_step_i = k
+			Sfx.play("step", {"gain": 1.2 if sprinting else 0.9, "pitch": 0.9 + randf() * 0.2})
+			footstep.emit(sprinting)
+	else:
+		bob *= maxf(0.0, 1.0 - dt * 10.0)
+	land_kick = maxf(0.0, land_kick - dt * 3.5)
+
+
 func take_damage(amount: float, _from: Node = null) -> void:
-	if hp <= 0.0:
+	if hp <= 0.0 or not alive or protect > 0.0:
 		return
 	if piloting:
 		amount *= 0.25
@@ -549,12 +680,23 @@ func take_damage(amount: float, _from: Node = null) -> void:
 	hp -= amount
 	since_hit = 0.0
 	health_changed.emit(hp, max_hp)
+	shake = maxf(shake, 0.5)
+	add_trauma(minf(0.5, 0.12 + amount * 0.012))
 	if hp <= 0.0:
-		downed.emit()
-		respawn()
+		hp = 0.0
+		if auto_respawn:
+			downed.emit()
+			respawn()
+		else:
+			alive = false; dead_t = 0.0
+			killer = str(_from.get_meta("killer_name", "")) if _from != null and _from.has_meta("killer_name") else killer
+			downed.emit()
+			died.emit(killer)
 
 
 func respawn() -> void:
+	alive = true; dead_t = 0.0; protect = 2.0
+	trauma = 0.0; shake = 0.0; dip = 0.0; land_kick = 0.0
 	hp = max_hp
 	health_changed.emit(hp, max_hp)
 	global_position = spawn_point

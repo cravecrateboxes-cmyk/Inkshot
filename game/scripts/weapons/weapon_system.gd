@@ -376,8 +376,10 @@ func _process(dt: float) -> void:
 		cam.set_meta("fov_mul", fov_mul)
 		# camera recoil (game.js: camera.rotation = pitch + recoilP, yaw + recoilY), on top of the player's own look
 		shake = maxf(0.0, shake - dt * 2.5)
-		cam.rotation.x = float(ws["recoilP"])
-		cam.rotation.y = float(ws["recoilY"])
+		var co: Variant = player.get("cam_offset")   # player.gd: shake, trauma, landing kick, death tip
+		var off: Vector2 = co if co is Vector2 else Vector2.ZERO
+		cam.rotation.x = float(ws["recoilP"]) + off.x
+		cam.rotation.y = float(ws["recoilY"]) + off.y
 	# render side
 	throwables.sync(t_all)
 	launchers.sync(dt, t_all, cam)

@@ -39,6 +39,8 @@ func _check(name: String, ok: bool, info: String) -> void:
 func _spawn(pos: Vector3, yaw_deg := 0.0) -> CharacterBody3D:
 	var p: CharacterBody3D = PLAYER.instantiate()
 	p.sim_input = true
+	p.sim_sprint = true      # the owner's tuned run is Inkbolt's sprint (Shift); stamina is refilled between moves
+	p.stamina_secs = 999.0; p.stamina = 999.0
 	add_child(p)
 	p.global_position = pos
 	p.rotation_degrees.y = yaw_deg

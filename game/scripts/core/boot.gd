@@ -3,17 +3,17 @@ extends Node
 
 const KEYS := {
 	"move_fwd": [KEY_W], "move_back": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D],
-	"jump": [KEY_SPACE], "crouch": [KEY_CTRL, KEY_C, KEY_SHIFT], "grapple": [KEY_Q],
+	"jump": [KEY_SPACE], "crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "grapple": [KEY_Q],
 	"pause": [KEY_ESCAPE], "feedback": [KEY_F8], "restart": [KEY_F5],
 	"reload": [KEY_R], "weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3],
 	"grenade": [KEY_G], "melee": [KEY_V], "interact": [KEY_E], "field_kit": [KEY_TAB], "ping": [KEY_Z],
-	"respawn_camp": [KEY_F6], "call_bolt": [KEY_B], "debug_next_gun": [KEY_BRACKETRIGHT], "debug_prev_gun": [KEY_BRACKETLEFT],
+	"respawn_camp": [KEY_F6], "call_bolt": [KEY_H], "melee_cycle": [KEY_B], "cloak": [KEY_F], "debug_next_gun": [KEY_BRACKETRIGHT], "debug_prev_gun": [KEY_BRACKETLEFT],
 }
 const MOUSE := {"fire": MOUSE_BUTTON_LEFT, "aim": MOUSE_BUTTON_RIGHT, "weapon_next": MOUSE_BUTTON_WHEEL_DOWN, "weapon_prev": MOUSE_BUTTON_WHEEL_UP, "ping": MOUSE_BUTTON_MIDDLE}
 const PAD_BUTTONS := {
 	"jump": [JOY_BUTTON_A], "crouch": [JOY_BUTTON_B], "grapple": [JOY_BUTTON_LEFT_SHOULDER],
 	"reload": [JOY_BUTTON_X], "weapon_next": [JOY_BUTTON_Y], "melee": [JOY_BUTTON_RIGHT_STICK], "grenade": [JOY_BUTTON_RIGHT_SHOULDER],
-	"pause": [JOY_BUTTON_START],
+	"pause": [JOY_BUTTON_START], "sprint": [JOY_BUTTON_LEFT_STICK],
 }
 const PAD_AXES := {
 	"move_fwd": [JOY_AXIS_LEFT_Y, -1.0], "move_back": [JOY_AXIS_LEFT_Y, 1.0],
