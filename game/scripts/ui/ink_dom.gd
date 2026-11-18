@@ -362,6 +362,8 @@ func _paint(ci: CanvasItem, i: int, xf: Transform2D, alpha: float, org: Vector2,
 			c2["recolour"] = (String(ctx.get("recolour", "")) + " " + rec).strip_edges()
 	if not hidden:
 		if tag == "svg":
+			if _has_paint(s):   # an <svg> with its own CSS box (background, clip-path): the box first
+				InkCss.box(ci, l, s, a, {"own_opacity": false})
 			var f2 := (filt + " " + String(ctx.get("recolour", ""))).strip_edges()
 			if e.has("svg"):
 				InkCss.picture(ci, InkCss.svg_tex(e["svg"], l.size.x, l.size.y, s.get("color", "#fff"), _recolour(f2)), l, _drops_only(f2), a)
@@ -501,6 +503,11 @@ func _pseudo(ci: CanvasItem, e: Dictionary, ps: Dictionary, before: bool, l: Rec
 	ci.draw_set_transform_matrix(x3)
 	var opt := {}
 	var out := ctx
+	# CSS clip-path / overflow: hidden of the element also cut its pseudo elements
+	if s.has("clipPath") or String(s.get("overflowX", "visible")) == "hidden":
+		var cl: Array = InkCss.outline(l, s)
+		if not cl.is_empty():
+			opt["clip"] = cl[0]
 	if ctx.has("wobble"):
 		opt["wobble"] = ctx["wobble"]
 	if ctx.has("drop"):

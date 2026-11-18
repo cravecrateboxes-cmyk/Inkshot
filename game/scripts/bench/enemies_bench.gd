@@ -90,6 +90,8 @@ func _ready() -> void:
 	ai.troops.force_round_rolls = false
 	await get_tree().process_frame
 	await _run_all()
+	if out_dir != "" and not headless and _arg("turnaround", "") != "":
+		await _turnarounds()
 	var summary := "enemies_bench: %d runs, %d checks, %d failed" % [report.size(), checks, fails]
 	print(summary)
 	if out_dir != "":
@@ -100,17 +102,38 @@ func _ready() -> void:
 	get_tree().quit(0 if fails == 0 else 1)
 
 
-# the stage for pictures: the look of the reference map, a ground plane, the game camera
+# the stage for pictures: the reference map itself (ZoneWorld + its look: sky, haze, sun shadow, the robots receive
+# it) behind the robot, the game camera. The robots still run on the flat stub world, as in enemies_ref.js.
+# --map=none: a plain ground plane with the map's look uniforms instead.
+var zw: Node
 func _stage() -> void:
 	get_window().size = Vector2i(VW, VH)
-	var we := WorldEnvironment.new()
-	we.environment = InkLook.make_environment(0xD5E3F0)
-	add_child(we)
 	cam = Camera3D.new()
 	cam.fov = float(ref["info"]["fov"])
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	cam.near = 0.1; cam.far = 560.0
 	add_child(cam)
 	cam.make_current()
+	var map := _arg("map", "mountains")
+	if map != "none" and EnemyEnv.cls("ZoneWorld") != null:
+		InkLook.auto_update = false
+		InkLook.setup_world_view(get_viewport(), cam, "high", 0xD5E3F0)
+		var ipost: Variant = InkLook.install_post(cam)
+		zw = EnemyEnv.cls("ZoneWorld").new()
+		zw.set("build_physics", false)
+		add_child(zw)
+		if zw.call("load_level", map):
+			var sp: Dictionary = ref["info"]["spot"]
+			zw.call("begin_look", ipost, Vector3(float(sp["x"]), 0.0, float(sp["z"]) + 9.0))
+			cam.environment = InkLook.make_environment(zw.get("look").call("clear_color"))
+			zw.call("set_visible_zone", 0)
+			if zw.has_method("reset_level_state"):
+				zw.call("reset_level_state")
+			return
+		zw.queue_free(); zw = null
+	var we := WorldEnvironment.new()
+	we.environment = InkLook.make_environment(0xD5E3F0)
+	add_child(we)
 	InkLook.setup_world_view(get_viewport(), cam)
 	var post: Variant = InkLook.install_post(cam)
 	InkLook.begin_level(_arg("level-look", "mountains"), {}, post)
@@ -134,7 +157,24 @@ func _run_all() -> void:
 		await _run(run)
 
 
-func _begin(spec: Dictionary) -> EnemyRobot:
+## the three 2.8 m review-pose views of tools/ref/enemies.js (close-front / close-34 / close-back: turned 0, 0.7, 2.5 rad)
+## of every type in the reference, full frames <type>-close-<view>.png, for the library's <type>-turnaround.jpg
+func _turnarounds() -> void:
+	var done := {}
+	for run: Dictionary in ref["runs"]:
+		var t: String = run["spec"]["type"]
+		if done.has(t) or (only != "" and not t.contains(only)):
+			continue
+		done[t] = true
+		for vw: Array in [["close-front", 0.0], ["close-34", 0.7], ["close-back", 2.5]]:
+			var spec := {"name": t + "-" + vw[0], "type": t, "seed": 5, "level": 1, "pose": true, "dist": 2.8, "turn": vw[1], "frames": 4}
+			var r := _begin(spec)
+			for i in 4:
+				_step(spec, r)
+			await _shoot(spec, {"cam": _cam_for(spec, r), "file": t + "-" + vw[0] + ".png"})
+
+
+func _begin(spec: Dictionary, head: Dictionary = {}) -> EnemyRobot:
 	var sp: Dictionary = ref["info"]["spot"]
 	ai.clear(); ai.tokens = 0; ai.soldierSeq = 0; ai.cloaked = false
 	_ev.clear(); _f[0] = 0
@@ -161,6 +201,12 @@ func _begin(spec: Dictionary) -> EnemyRobot:
 	var st: Dictionary = spec.get("set", {})
 	for k: String in st:
 		r.set(k, st[k])
+	# state that a pooled robot keeps from its earlier life (spawn never resets it in the JS): the trooper colourway,
+	# drawn once per robot object (trooperrig.js dress: only while r.trVariant is undefined) -- the reference page had
+	# used the slot before the capture, so it drew no random number for it there
+	var hv: Variant = head.get("variant")
+	if hv is Dictionary and (hv as Dictionary).get("trVariant") != null:
+		r.trVariant = int(hv["trVariant"])
 	_k += 1
 	ai.sync(_tr_dt())
 	_last = Vector3(r.x, r.y, r.z)
@@ -229,8 +275,8 @@ static func _m12(t: Transform3D) -> Array:
 func _run(run: Dictionary) -> void:
 	var spec: Dictionary = run["spec"]
 	var frames: Array = run["frames"]
-	var r := _begin(spec)
 	var head: Dictionary = run["head"]
+	var r := _begin(spec, head)
 	var res := {"name": spec["name"], "frames": frames.size(), "label_mismatch": 0, "first_label_mismatch": -1, "max": {}, "part_err": 0.0, "part_missing": 0, "part_n": 0,
 		"bone_err": 0.0, "bone_n": 0, "corpse_err": 0.0, "corpse_n": 0, "events_ref": 0, "events_gd": 0, "event_err": 0.0, "event_mismatch": 0, "variant_ok": true, "vis_err": 0.0}
 	# the variant the seeded spawn rolled, and the hit volumes
@@ -253,8 +299,17 @@ func _run(run: Dictionary) -> void:
 	var T: EnemyAI.TypeRec = ai.types[r.type]
 	var is_tr: bool = ai.rig != null and ai.rig.ready and ai.rig.TYPES.has(r.type)
 	var trace := _arg("trace", "") != ""
+	var first := true
 	for fr: Dictionary in frames:
 		_step(spec, r)
+		if first:
+			# wheel roll (gunner, bomber) is never reset by AI.spawn: it carries on from the slot's earlier runs, including
+			# the reference's picture pass (a second run of the same spec), so its start value is taken from frame 1
+			first = false
+			var sd0: Dictionary = fr["s"]
+			if sd0.has("roll") and r.v.has("wheelR"):
+				res["roll_offset"] = float(sd0["roll"]) - r.roll
+				r.roll = float(sd0["roll"])
 		var lab := (r.state + ((":" + r.act) if r.act != "" else "")) if r.on else "dead"
 		var rlab: String = (str(fr["state"]) + ((":" + str(fr["act"])) if str(fr["act"]) != "" else "")) if fr["on"] else "dead"
 		if lab != rlab:
@@ -305,13 +360,16 @@ func _run(run: Dictionary) -> void:
 					var bi: int = R.sk.find_bone(_bone_name(R.sk, bn))
 					if bi < 0:
 						continue
-					var wp: Vector3 = R.xf * R.sk.get_bone_global_pose(bi).origin
+					var wp: Vector3 = R.xf * ai.rig.bone_global(R, bi).origin
 					var a: Array = bones[bn]
 					var e := Vector3(float(a[0]), float(a[1]), float(a[2])).distance_to(wp)
 					res["bone_err"] = maxf(res["bone_err"], e)
 					res["bone_n"] += 1
+					if trace and e > 0.01 and bn == "DEF-handL" and int(fr["f"]) == 1:
+						for a in R.acts:
+							print("    act %s act %s en %s pa %s t %.3f w %.3f eff %.3f fad %s ts %.2f" % [a.clip.name, a.active, a.enabled, a.paused, a.time, a.weight, a.eff, a.fading, a.ts])
 					if trace and e > 0.01:
-						print("  f%d %s %s err %.3f ref %s here %s  w %s os %s" % [int(fr["f"]), lab, bn, e, str(a), str(wp), str(R.w), str(R.os.clip.name if R.os != null else "-")])
+						print("  f%d %s %s err %.3f ref %s here %s  w %s os %s xf %s death %s" % [int(fr["f"]), lab, bn, e, str(a), str(wp), str(R.w), str(R.os.clip.name if R.os != null else "-"), str(R.xf.basis.get_euler()), str([R.death.active, R.death.eff, R.death.time]) if R.death != null else "-"])
 					var ph := "live" if r.on else "dying"
 					res["bone_err_" + ph] = maxf(res.get("bone_err_" + ph, 0.0), e)
 			else:
@@ -388,7 +446,12 @@ func _shoot(spec: Dictionary, shot: Dictionary) -> void:
 	var at := Vector3(c["at"][0], c["at"][1], c["at"][2])
 	cam.global_position = pos
 	cam.look_at(at, Vector3.UP)
-	await RenderingServer.frame_post_draw
+	for i in 3:
+		if zw != null:
+			zw.call("update_look", 1.0 / 60.0, cam, Vector3(pos.x, 0.0, pos.z) if spec.get("pose", false) else Vector3(_px, 0.0, _pz))
+		else:
+			InkLook.update(1.0 / 60.0)
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	if not spec.get("pose", false):

@@ -103,6 +103,7 @@ func _ready() -> void:
 	t_flyers()
 	t_level_scaling()
 	await t_hit_contract()
+	t_open_world()
 	print("enemies_tests: %d checks, %d failed" % [checks, fails])
 	print("PASS" if (fails == 0 and checks >= 150) else "FAIL")
 	get_tree().quit(0 if fails == 0 else 1)
@@ -502,3 +503,191 @@ func t_hit_contract() -> void:
 		var s0 := r.shield
 		tgt.call("take_hit", {"damage": 10.0, "part": "body"})
 		near(s0 - r.shield, 10.0, 1e-9, "take_hit reaches AI.damage")
+
+
+# ---------------------------------------------------------------- open world (EnemyWorld.open + spawn_garrison)
+static func _bumps(x: float, z: float) -> float:
+	return 1.6 * sin(x * 0.07) * cos(z * 0.05) + 0.6 * sin(x * 0.21 + z * 0.17) + 0.02 * x
+
+
+## a synthetic open map: a bumpy 240 x 160 m heightfield, four houses, a raised canopy (flyer ceiling), a walkable deck
+func _open_map() -> ZoneBoxWorld:
+	var bw := ZoneBoxWorld.new()
+	var ox := -80.0
+	var oz := -80.0
+	var tw := 240
+	var th := 160
+	var hf := PackedFloat32Array()
+	hf.resize((tw + 1) * (th + 1))
+	var top := -1e9
+	for r in th + 1:
+		for c in tw + 1:
+			var y := _bumps(ox + c, oz + r)
+			hf[r * (tw + 1) + c] = y
+			top = maxf(top, y)
+	bw.terrains.append({"ox": ox, "oz": oz, "w": tw, "h": th, "hf": hf})
+	bw.terrain_top = top
+	for hb: Array in [[-20.0, -10.0, 8.0, 6.0], [10.0, 5.0, 6.0, 10.0], [-5.0, 25.0, 12.0, 5.0], [25.0, -30.0, 7.0, 7.0]]:
+		var g := bw.ground_at(hb[0] + hb[2] * 0.5, hb[1] + hb[3] * 0.5)
+		bw.add(hb[0], g - 2.0, hb[1], hb[0] + hb[2], g + 4.0, hb[1] + hb[3], "wall")
+	var gc := bw.ground_at(-30.0, 30.0)
+	bw.add(-34.0, gc + 2.4, 26.0, -26.0, gc + 2.7, 34.0, "wall")         # a canopy on posts: flyers stay under it
+	var gd := bw.ground_at(30.0, 30.0)
+	var dk := bw.add(26.0, gd - 1.0, 26.0, 34.0, gd + 0.3, 34.0, "deck")   # a low walkable deck
+	bw.walk[dk] = 1
+	bw.walk_n += 1
+	return bw
+
+
+func _inside_box(bw: ZoneBoxWorld, x: float, z: float, y: float, inset: float) -> int:
+	for b in bw.count:
+		if bw.walk[b] == 1 or bw.by1[b] < y + 0.35 or bw.by0[b] > y + 1.2:
+			continue
+		if x > bw.bx0[b] + inset and x < bw.bx1[b] - inset and z > bw.bz0[b] + inset and z < bw.bz1[b] - inset:
+			return b
+	return -1
+
+
+func step_open(n := 1) -> void:
+	for i in n:
+		proj.t[0] += 1
+		ai.update(DT, {"player": pl, "hurt": func(src: Variant, d: float) -> void: hurts.append({"f": proj.t[0], "dmg": d, "type": str(src.get("type"))}),
+			"onKill": func(r: EnemyRobot) -> void: kills.append(r)})
+		ai.sync(DT)
+		ai.update_corpses(DT)
+
+
+func t_open_world() -> void:
+	print("open world")
+	var flat := ai.W
+	var bw := _open_map()
+	var areas := [{"name": "village", "ox": -60.0, "oz": -60.0, "w": 120, "h": 120}, {"name": "relay", "ox": 90.0, "oz": -30.0, "w": 60, "h": 60}]
+	var t0 := Time.get_ticks_usec()
+	var W := EnemyWorld.open(bw, areas)
+	var build_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	ai.set_world(W)
+	reset()
+	ok(W.zone_count() == 2 and W.zone_layers(0) > 0, "one zone per fight area, layered nav over the terrain")
+	ok(W.zone_at(0.0, 0.0) == 0 and W.zone_at(120.0, 0.0) == 1 and W.zone_at(75.0, 0.0) == 0 and W.zone_at(80.0, 0.0) == 1 and W.zone_at(0.0, 300.0) == -1,
+		"zone_at: inside an area, the nearest one within the margin, none far away")
+	# floor_at on terrain, deck top, flow field on the terrain grid
+	near(W.floor_at(3.3, -7.7, 50.0), bw.ground_at(3.3, -7.7), 1e-9, "floor_at on open terrain = the heightfield")
+	near(W.floor_at(30.0, 30.0, bw.ground_at(30.0, 30.0) + 0.4), bw.by1[bw.count - 1], 1e-9, "floor_at on the walkable deck")
+	# flow field cost: a 120 x 120 m area, BFS on the calling thread and the threaded main-thread cost
+	W.threaded = false
+	var worst := 0.0
+	for k in 5:
+		W.zones[0].t = 0.0
+		W.flow_tick(0, DT, -40.0 + k * 9.0, 40.0, bw.ground_at(-40.0 + k * 9.0, 40.0))
+		worst = maxf(worst, W.flow_bfs_ms)
+	W.threaded = true
+	W.flow_ms_max = 0.0
+	var tick_ms: Array = []
+	for k in 60:
+		W.flow_tick(0, 0.25 if k % 4 == 0 else DT, 10.0 + k * 0.3, -40.0, 0.0)
+		tick_ms.append(W.flow_ms)
+		OS.delay_usec(4000)
+	W.close()
+	tick_ms.sort()
+	var p90: float = tick_ms[54]
+	print("  nav build %.0f ms for 120x120 + 60x60 m; flow field BFS %.1f ms (worst of 5, 120x120 m, 230400 nodes); threaded main-thread cost per tick median %.3f / p90 %.3f / max %.3f ms (max = scheduling noise on this shared box)" % [build_ms, worst, tick_ms[30], p90, W.flow_ms_max])
+	ok(p90 < 5.0, "threaded flow field: main-thread cost per call under 5 ms (p90 %.3f ms)" % p90)
+	# the field runs round a house: from behind the house at (10..16, 5..15) toward a target on the far side
+	W.threaded = false
+	W.zones[0].t = 0.0
+	W.flow_tick(0, DT, 13.0, 20.0, bw.ground_at(13.0, 20.0))
+	ok(W.flow_dir(0, 13.0, 1.0, bw.ground_at(13.0, 1.0)) and absf(W.dir_x) > 0.5, "flow_dir behind a house points round it, not into it (%.2f, %.2f)" % [W.dir_x, W.dir_z])
+	W.threaded = true
+	# garrisons: placed idle on the ground, in their area, facing their yaw
+	reset()
+	pl = {"x": 120.0, "y": bw.ground_at(120.0, 0.0), "z": 0.0, "vx": 0.0, "vz": 0.0, "alive": true}   # in the other area
+	var posts := [["crawler", -40.0, -40.0], ["gunner", -30.0, 40.0], ["soldier", 0.0, -45.0], ["drone", -30.0, 30.0], ["hawk", 40.0, 40.0], ["blader", 45.0, -10.0], ["mech", 30.0, 30.0]]
+	var gs: Array = []
+	for q: Array in posts:
+		var g := ai.spawn_garrison(q[0], q[1], q[2], 0.7, -2, {})
+		gs.append(g)
+		ok(g != null and g.state == "idle" and g.zone == 0 and absf(g.yaw - 0.7) < 1e-9, "%s garrison stands idle in its area" % q[0])
+	near(gs[0].y, bw.ground_at(-40.0, -40.0), 1e-9, "ground garrison stands on the terrain")
+	near(gs[6].y, bw.by1[bw.count - 1], 1e-9, "a garrison posted on a walkable deck stands on it")
+	var low_ok := true
+	var box_ok := true
+	var ceil_ok := true
+	var leash_ok := true
+	for f in 600:
+		step_open()
+		for g: EnemyRobot in gs:
+			var gr := bw.ground_at(g.x, g.z)
+			if not g.v.get("flying", false) and (g.y < gr - 0.05 or g.y > W.floor_at(g.x, g.z, g.y + 0.4) + 0.05):
+				low_ok = false
+			if _inside_box(bw, g.x, g.z, g.fy, 0.05) >= 0:
+				box_ok = false
+			if g.type == "drone" and g.y + float(g.v["y1"]) > bw.by0[bw.count - 2] - 0.05:
+				ceil_ok = false
+			if Vector2(g.x - g.postX, g.z - g.postZ).length() > g.leash + 1.0:
+				leash_ok = false
+	ok(gs.all(func(g: EnemyRobot) -> bool: return g.state == "idle"), "10 s later every garrison is still idle (the player is in the other area): " + ", ".join(gs.map(func(g: EnemyRobot) -> String: return "%s %s %.1f" % [g.type, g.state, Vector2(g.x - g.postX, g.z - g.postZ).length()])))
+	ok(low_ok, "ground garrisons never sink into the terrain or float")
+	ok(box_ok, "nobody stands inside a house")
+	ok(ceil_ok, "the drone under the canopy keeps under it (flyer ceiling from the box overhead)")
+	ok(leash_ok, "idle garrisons wander only round their post (leash)")
+	var dr: EnemyRobot = gs[3]
+	ok(dr.ceil < 10.0 and dr.y < dr.fy + dr.hy - 0.2, "drone under the canopy: ceiling %.2f, hovers lower (%.2f over the floor, hover %.2f)" % [dr.ceil, dr.y - dr.fy, dr.hy])
+	var hk: EnemyRobot = gs[4]
+	ok(absf(hk.y - (hk.fy + hk.hy)) < 0.35, "hawk in the open hovers at its height over the terrain (%.2f / %.2f)" % [hk.y - hk.fy, hk.hy])
+	# wake by sight: the player walks into the area in front of the crawler (yaw 0.7, 12 m), no line of sight blocked
+	var cw: EnemyRobot = gs[0]
+	var fx := sin(cw.yaw)
+	var fz := cos(cw.yaw)
+	cw.wx = cw.x; cw.wz = cw.z; cw.wanderT = 9.0; cw.vx = 0.0; cw.vz = 0.0   # standing still, so the cone stays where it looks
+	pl["x"] = cw.x + fx * 12.0; pl["z"] = cw.z + fz * 12.0; pl["y"] = bw.ground_at(pl["x"], pl["z"])
+	var seen := W.los(cw.x, cw.y + 0.8, cw.z, pl["x"], pl["y"] + 1.4, pl["z"])
+	step_open(20)
+	ok(cw.state != "idle", "garrison wakes on sight (player 12 m in front, active zone from the player's position; los %s)" % seen)
+	# wake by hearing / damage
+	var sd: EnemyRobot = gs[2]
+	ai.hear(sd.x + 5.0, sd.z, 10.0)
+	ok(sd.state == "alert", "garrison wakes on a shot heard")
+	var bl: EnemyRobot = gs[5]
+	ai.damage(bl, 1.0, {}, null)
+	ok(bl.state == "alert", "garrison wakes when hit")
+	# pathing round a house over the bumps: a crawler behind house 2 (10..16 x 5..15), the player on the far side
+	reset()
+	pl = {"x": 13.0, "y": 0.0, "z": 22.0, "vx": 0.0, "vz": 0.0, "alive": true}
+	pl["y"] = bw.ground_at(13.0, 22.0)
+	var c := ai.spawn_garrison("crawler", 13.0, 1.0, 0.0, -2, {"state": "chase"})
+	var g2 := ai.spawn_garrison("gunner", 12.0, -2.0, 0.0, -2, {"state": "keep"})
+	g2.cool = 99.0
+	var reached := -1
+	var c_ok := true
+	for f in 900:
+		step_open()
+		for g: EnemyRobot in [c, g2]:
+			if _inside_box(bw, g.x, g.z, g.fy, 0.05) >= 0:
+				c_ok = false
+			var gr := bw.ground_at(g.x, g.z)
+			if g.y < gr - 0.05:
+				c_ok = false
+		if reached < 0 and Vector2(c.x - 13.0, c.z - 22.0).length() < 2.6:
+			reached = f
+		if not hurts.is_empty():
+			break
+	ok(reached >= 0, "crawler paths round the house over uneven ground to the player (%.1f s)" % (reached * DT))
+	ok(not hurts.is_empty(), "and bites him")
+	ok(c_ok, "neither robot walks through the house or falls through the ground on the way")
+	# 20 robots awake in one area: AI cost per frame (headless, this machine)
+	reset()
+	pl = {"x": 0.0, "y": bw.ground_at(0.0, 0.0), "z": 0.0, "vx": 0.0, "vz": 0.0, "alive": true}
+	var mix := ["crawler", "gunner", "bomber", "drone", "soldier", "mech", "grenadier", "rocketeer", "blader", "hawk", "jet"]
+	for i in 20:
+		var a := i * TAU / 20.0
+		ai.spawn_garrison(mix[i % mix.size()], sin(a) * 22.0, cos(a) * 22.0, a + PI, -2, {"state": "alert"})
+	var tu := 0
+	for f in 240:
+		var t1 := Time.get_ticks_usec()
+		step_open()
+		tu += Time.get_ticks_usec() - t1
+	W.close()
+	print("  20 awake robots (all 11 types), open world: update + sync %.2f ms per frame (headless, this machine)" % (tu / 240.0 / 1000.0))
+	ok(ai.alive() > 0, "the 20-robot fight runs")
+	ai.set_world(flat)
+	reset()

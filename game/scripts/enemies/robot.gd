@@ -28,6 +28,7 @@ var tx := 0.0; var tz := 0.0
 var kx := 0.0; var kz := 0.0
 var alert := 0.0; var blind := 0.0
 var wanderT := 0.0; var wx := 0.0; var wz := 0.0
+var leash := 0.0; var postX := 0.0; var postZ := 0.0   # open-world garrison post (EnemyAI.spawn_garrison)
 var dmgMul := 1.0
 var pose := false
 var idleT := 0.0

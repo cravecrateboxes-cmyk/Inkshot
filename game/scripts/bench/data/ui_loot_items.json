@@ -1,0 +1,131 @@
+{
+ "mag-legendary": {
+  "type": "mag",
+  "rarity": "legendary",
+  "level": 12,
+  "name": "Bottomless",
+  "stats": {
+   "mag": 0.59,
+   "reload": 0.23
+  },
+  "id": "g6"
+ },
+ "shield-epic": {
+  "type": "shield",
+  "rarity": "epic",
+  "level": 11,
+  "name": "Storm Cell",
+  "stats": {
+   "capacity": 130,
+   "delay": 3.2,
+   "rate": 46
+  },
+  "perk": {
+   "id": "overcharge",
+   "v": 0.4,
+   "secs": 4
+  },
+  "id": "g9"
+ },
+ "shield-rare": {
+  "type": "shield",
+  "rarity": "rare",
+  "level": 10,
+  "name": "Volt Cell",
+  "stats": {
+   "capacity": 76,
+   "delay": 4,
+   "rate": 32
+  },
+  "id": "g10"
+ },
+ "shield-common": {
+  "type": "shield",
+  "rarity": "common",
+  "level": 6,
+  "name": "Tin Cell",
+  "stats": {
+   "capacity": 45,
+   "delay": 4.9,
+   "rate": 18.5
+  },
+  "id": "g11"
+ },
+ "armor-legendary": {
+  "type": "armor",
+  "rarity": "legendary",
+  "level": 12,
+  "name": "Juggernaut",
+  "stats": {
+   "dr": 0.16,
+   "hp": 53
+  },
+  "id": "g12"
+ },
+ "scope-legendary": {
+  "type": "scope",
+  "rarity": "legendary",
+  "level": 12,
+  "name": "Oracle 2.6x",
+  "stats": {
+   "zoom": 2.6,
+   "aimSpread": 0.54
+  },
+  "id": "g16"
+ },
+ "grip-rare": {
+  "type": "grip",
+  "rarity": "rare",
+  "level": 9,
+  "name": "Brace Grip",
+  "stats": {
+   "recoil": 0.17,
+   "spread": 0.12
+  },
+  "id": "g15"
+ },
+ "acid-epic": {
+  "type": "acid",
+  "rarity": "epic",
+  "level": 12,
+  "name": "Melt Can",
+  "stats": {
+   "acid": 0.44,
+   "dur": 7
+  },
+  "id": "g5"
+ },
+ "armor-epic": {
+  "type": "armor",
+  "rarity": "epic",
+  "level": 11,
+  "name": "Bulwark Rig",
+  "stats": {
+   "dr": 0.12,
+   "hp": 33
+  },
+  "id": "g2"
+ },
+ "mag-common": {
+  "type": "mag",
+  "rarity": "common",
+  "level": 9,
+  "name": "Clip Sleeve",
+  "stats": {
+   "mag": 0.24,
+   "reload": 0.06
+  },
+  "id": "g7"
+ },
+ "acid-rare": {
+  "type": "acid",
+  "rarity": "rare",
+  "level": 8,
+  "name": "Etch Can",
+  "stats": {
+   "acid": 0.31,
+   "dur": 6
+  },
+  "id": "g8"
+ }
+}

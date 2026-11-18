@@ -111,6 +111,7 @@ class Rig:
 	var hip_p := Vector3.ZERO
 	var hip_w := 0.0
 	var xf := Transform3D.IDENTITY     # the root's world transform
+	var gp: Array[Transform3D] = []    # every bone's pose in skeleton space, worked out by _write_pose (see _globals)
 
 var ai: EnemyAI
 var live := {}
@@ -126,6 +127,8 @@ var _mtex: Array = []
 var _mats := {}
 var _rest_q: Array[Quaternion] = []
 var _rest_p: Array[Vector3] = []
+var _rest_s: Array[Vector3] = []
+var _order := PackedInt32Array()      # bones, parents first
 var _parent := PackedInt32Array()
 var _anim_bones := PackedInt32Array()
 var _hip := -1
@@ -204,13 +207,19 @@ func init_rig() -> void:
 	if d != null:
 		clips["death"] = _part(d, -1, "death", sk, re)
 	var n := sk.get_bone_count()
-	_rest_q.resize(n); _rest_p.resize(n); _parent.resize(n)
+	_rest_q.resize(n); _rest_p.resize(n); _rest_s.resize(n); _parent.resize(n)
 	var animated := {}
 	for i in n:
 		var rest := sk.get_bone_rest(i)
 		_rest_q[i] = rest.basis.get_rotation_quaternion()
 		_rest_p[i] = rest.origin
+		_rest_s[i] = rest.basis.get_scale()
 		_parent[i] = sk.get_bone_parent(i)
+	var placed := {}
+	while _order.size() < n:
+		for i in n:
+			if not placed.has(i) and (_parent[i] < 0 or placed.has(_parent[i])):
+				placed[i] = true; _order.append(i)
 	for grp: String in ["low", "up", "one"]:
 		for k: String in clips[grp]:
 			for b in (clips[grp][k] as Clip).rot_bones:
@@ -240,7 +249,7 @@ func init_rig() -> void:
 			V["coreY"] = float(gp.y); V["coreZ"] = float(gp.z)
 		V["headY"] = maxf(float(V.get("y1", 1.88)), 1.6) - 0.16; V["headR"] = 0.15; V["headZ"] = 0.02
 	src.free()
-	_lmat = InkLook.actor_material("weapons", {"uni": "robot"})
+	_lmat = EnemyEnv.shadowed(InkLook.actor_material("weapons", {"uni": "robot"}))
 	ready = true
 
 
@@ -326,7 +335,7 @@ func _kit_tex(type: String, v: int) -> Texture2D:
 func _soldier_mat(key: String, tex: Texture2D, hide_gun: bool) -> ShaderMaterial:
 	var k := key + ("g" if hide_gun else "")
 	if not _mats.has(k):
-		_mats[k] = InkLook.actor_material("troopers", {"map": tex, "hide_mask": hide_gun})
+		_mats[k] = EnemyEnv.shadowed(InkLook.actor_material("troopers", {"map": tex, "hide_mask": hide_gun}))
 	return _mats[k]
 
 
@@ -411,7 +420,12 @@ func _make_launcher(id: String) -> Node3D:
 
 
 func _bone_world(R: Rig, b: int) -> Vector3:
-	return R.xf * R.sk.get_bone_global_pose(b).origin
+	return R.xf * R.gp[b].origin
+
+
+## a bone's pose in skeleton space this frame (tests, benches)
+func bone_global(R: Rig, b: int) -> Transform3D:
+	return R.gp[b] if b < R.gp.size() else R.sk.get_bone_global_pose(b)
 
 
 # carry (hand, low and forward) <-> shoulder (stock on the right shoulder, the tube along the aim)
@@ -589,6 +603,21 @@ func _write_pose(R: Rig) -> void:
 	if _hip >= 0:
 		sk.set_bone_pose_position(_hip, R.hip_p)
 	R.root.global_transform = R.xf
+	_globals(R)
+
+
+## the bones' skeleton-space poses from this frame's pose buffers (three.js: bone.matrixWorld after the mixer and the
+## turns). Worked out here rather than read back from Skeleton3D, whose global poses are only refreshed once per frame
+## (a read after set_bone_pose_rotation in the same frame can return the previous frame's pose)
+func _globals(R: Rig) -> void:
+	var n := _parent.size()
+	if R.gp.size() != n:
+		R.gp.resize(n)
+	for b in _order:
+		var pos := R.hip_p if b == _hip else _rest_p[b]
+		var loc := Transform3D(Basis(R.q[b]) * Basis.from_scale(_rest_s[b]), pos)
+		var p := _parent[b]
+		R.gp[b] = loc if p < 0 else R.gp[p] * loc
 
 
 func _animate(R: Rig, r: EnemyRobot, dt: float) -> void:
@@ -776,7 +805,7 @@ func sync(dt: float) -> void:
 			D.xf.origin.y = D.y0 - D.sink
 		_write_pose(D)
 		if D.rl != null and D.rl_on_hand and D.b_handR >= 0:
-			D.rl.global_transform = D.xf * D.sk.get_bone_global_pose(D.b_handR) * D.rl_rel
+			D.rl.global_transform = D.xf * D.gp[D.b_handR] * D.rl_rel
 		if D.t > 3.4:
 			dying.remove_at(i)
 			_release(D)
@@ -825,7 +854,7 @@ func die(r: EnemyRobot) -> bool:
 	if R.os != null:
 		R.os.fade(0.1, 1.0, 0.0)
 	if R.rl != null and R.b_handR >= 0 and R.rl.is_inside_tree():   # the launcher falls with the hand
-		R.rl_rel = (R.xf * R.sk.get_bone_global_pose(R.b_handR)).affine_inverse() * R.rl.global_transform
+		R.rl_rel = (R.xf * R.gp[R.b_handR]).affine_inverse() * R.rl.global_transform
 		R.rl_on_hand = true
 	R.death.reset(); R.death.ts = 1.25; R.death.set_effective_weight(1.0); R.death.fade(0.1, 0.0, 1.0); R.death.play()
 	_set_fx(R, Vector3.ZERO)

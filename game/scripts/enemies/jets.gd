@@ -766,7 +766,7 @@ static func _tri_out(pos: PackedVector3Array, idx: PackedInt32Array, a: int, b: 
 func init_runtime() -> void:
 	if ai.has_asset("PROJ_Rocket"):
 		_rocket_mesh = ai.asset_mesh("PROJ_Rocket")
-		_rocket_mat = InkLook.actor_material("weapons", {"uni": "world"})
+		_rocket_mat = EnemyEnv.shadowed(InkLook.actor_material("weapons", {"uni": "world"}))
 	_rocket_rids.resize(ROCKET_CAP); _rocket_shown.resize(ROCKET_CAP); rocket_xf.resize(ROCKET_CAP)
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://shaders/enemies/glow.gdshader")

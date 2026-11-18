@@ -1,0 +1,531 @@
+{
+ "slot": {
+  "v": 1,
+  "id": 1,
+  "level": 1,
+  "highest": 12,
+  "xp": 0,
+  "gems": 4120,
+  "upgrades": {},
+  "arsenal": [
+   "pip",
+   "buzz",
+   "rivet",
+   "handcannon",
+   "needle",
+   "whisk"
+  ],
+  "loadout": [
+   "rivet",
+   "buzz",
+   "pip"
+  ],
+  "skills": {},
+  "stats": {
+   "kills": 0,
+   "deaths": 0,
+   "time": 0,
+   "coreHits": 0
+  },
+  "best": {},
+  "gear": {
+   "inv": [
+    {
+     "type": "shield",
+     "rarity": "legendary",
+     "level": 12,
+     "name": "Nova Cell",
+     "stats": {
+      "capacity": 156,
+      "delay": 2.9,
+      "rate": 69
+     },
+     "perk": {
+      "id": "nova",
+      "v": 512,
+      "radius": 18,
+      "nova5": 1
+     },
+     "id": "g1"
+    },
+    {
+     "type": "armor",
+     "rarity": "epic",
+     "level": 11,
+     "name": "Bulwark Rig",
+     "stats": {
+      "dr": 0.1,
+      "hp": 42
+     },
+     "id": "g2"
+    },
+    {
+     "type": "grip",
+     "rarity": "legendary",
+     "level": 12,
+     "name": "Titan Grip",
+     "stats": {
+      "recoil": 0.32,
+      "spread": 0.2
+     },
+     "id": "g3"
+    },
+    {
+     "type": "scope",
+     "rarity": "rare",
+     "level": 12,
+     "name": "Spyglass 1.7x",
+     "stats": {
+      "zoom": 1.7,
+      "aimSpread": 0.26
+     },
+     "id": "g4"
+    },
+    {
+     "type": "acid",
+     "rarity": "epic",
+     "level": 12,
+     "name": "Melt Can",
+     "stats": {
+      "acid": 0.38,
+      "dur": 7
+     },
+     "id": "g5"
+    },
+    {
+     "type": "mag",
+     "rarity": "legendary",
+     "level": 12,
+     "name": "Bottomless",
+     "stats": {
+      "mag": 0.72,
+      "reload": 0.21
+     },
+     "id": "g6"
+    },
+    {
+     "type": "mag",
+     "rarity": "common",
+     "level": 9,
+     "name": "Clip Sleeve",
+     "stats": {
+      "mag": 0.25,
+      "reload": 0.06
+     },
+     "id": "g7"
+    },
+    {
+     "type": "acid",
+     "rarity": "rare",
+     "level": 8,
+     "name": "Etch Can",
+     "stats": {
+      "acid": 0.24,
+      "dur": 6
+     },
+     "id": "g8"
+    },
+    {
+     "type": "shield",
+     "rarity": "epic",
+     "level": 11,
+     "name": "Storm Cell",
+     "stats": {
+      "capacity": 115,
+      "delay": 3.5,
+      "rate": 53.5
+     },
+     "perk": {
+      "id": "overcharge",
+      "v": 0.55,
+      "secs": 4
+     },
+     "id": "g9"
+    },
+    {
+     "type": "shield",
+     "rarity": "rare",
+     "level": 10,
+     "name": "Volt Cell",
+     "stats": {
+      "capacity": 90,
+      "delay": 3.9,
+      "rate": 30.5
+     },
+     "id": "g10"
+    },
+    {
+     "type": "shield",
+     "rarity": "common",
+     "level": 6,
+     "name": "Tin Cell",
+     "stats": {
+      "capacity": 50,
+      "delay": 4.6,
+      "rate": 13.5
+     },
+     "id": "g11"
+    },
+    {
+     "type": "armor",
+     "rarity": "legendary",
+     "level": 12,
+     "name": "Juggernaut",
+     "stats": {
+      "dr": 0.17,
+      "hp": 55
+     },
+     "id": "g12"
+    },
+    {
+     "type": "armor",
+     "rarity": "rare",
+     "level": 7,
+     "name": "Plate Vest",
+     "stats": {
+      "dr": 0.09,
+      "hp": 23
+     },
+     "id": "g13"
+    },
+    {
+     "type": "mag",
+     "rarity": "epic",
+     "level": 10,
+     "name": "Drum Mag",
+     "stats": {
+      "mag": 0.54,
+      "reload": 0.15
+     },
+     "id": "g14"
+    },
+    {
+     "type": "grip",
+     "rarity": "rare",
+     "level": 9,
+     "name": "Brace Grip",
+     "stats": {
+      "recoil": 0.2,
+      "spread": 0.09
+     },
+     "id": "g15"
+    },
+    {
+     "type": "scope",
+     "rarity": "legendary",
+     "level": 12,
+     "name": "Oracle 2.5x",
+     "stats": {
+      "zoom": 2.5,
+      "aimSpread": 0.57
+     },
+     "id": "g16"
+    }
+   ],
+   "shield": "g1",
+   "armor": "g2",
+   "attach": {
+    "rivet": {
+     "grip": "g3",
+     "scope": "g4",
+     "muzzle": "g5",
+     "mag": "g6"
+    },
+    "buzz": {
+     "mag": "g7"
+    },
+    "pip": {
+     "muzzle": "g8"
+    }
+   },
+   "next": 17,
+   "found": 16,
+   "starterVest": true,
+   "starter": true
+  },
+  "seed": 243839266,
+  "saved": 1795034903660,
+  "gunLevel": {
+   "pip": 1
+  },
+  "gunRoll": {
+   "pip": {
+    "mag": 45
+   }
+  },
+  "rockets": 0,
+  "owned": [
+   "pip",
+   "buzz",
+   "rivet",
+   "handcannon",
+   "needle",
+   "whisk"
+  ],
+  "plan": "mountains"
+ },
+ "gear": {
+  "inv": [
+   {
+    "type": "shield",
+    "rarity": "legendary",
+    "level": 12,
+    "name": "Nova Cell",
+    "stats": {
+     "capacity": 156,
+     "delay": 2.9,
+     "rate": 69
+    },
+    "perk": {
+     "id": "nova",
+     "v": 512,
+     "radius": 18,
+     "nova5": 1
+    },
+    "id": "g1"
+   },
+   {
+    "type": "armor",
+    "rarity": "epic",
+    "level": 11,
+    "name": "Bulwark Rig",
+    "stats": {
+     "dr": 0.1,
+     "hp": 42
+    },
+    "id": "g2"
+   },
+   {
+    "type": "grip",
+    "rarity": "legendary",
+    "level": 12,
+    "name": "Titan Grip",
+    "stats": {
+     "recoil": 0.32,
+     "spread": 0.2
+    },
+    "id": "g3"
+   },
+   {
+    "type": "scope",
+    "rarity": "rare",
+    "level": 12,
+    "name": "Spyglass 1.7x",
+    "stats": {
+     "zoom": 1.7,
+     "aimSpread": 0.26
+    },
+    "id": "g4"
+   },
+   {
+    "type": "acid",
+    "rarity": "epic",
+    "level": 12,
+    "name": "Melt Can",
+    "stats": {
+     "acid": 0.38,
+     "dur": 7
+    },
+    "id": "g5"
+   },
+   {
+    "type": "mag",
+    "rarity": "legendary",
+    "level": 12,
+    "name": "Bottomless",
+    "stats": {
+     "mag": 0.72,
+     "reload": 0.21
+    },
+    "id": "g6"
+   },
+   {
+    "type": "mag",
+    "rarity": "common",
+    "level": 9,
+    "name": "Clip Sleeve",
+    "stats": {
+     "mag": 0.25,
+     "reload": 0.06
+    },
+    "id": "g7"
+   },
+   {
+    "type": "acid",
+    "rarity": "rare",
+    "level": 8,
+    "name": "Etch Can",
+    "stats": {
+     "acid": 0.24,
+     "dur": 6
+    },
+    "id": "g8"
+   },
+   {
+    "type": "shield",
+    "rarity": "epic",
+    "level": 11,
+    "name": "Storm Cell",
+    "stats": {
+     "capacity": 115,
+     "delay": 3.5,
+     "rate": 53.5
+    },
+    "perk": {
+     "id": "overcharge",
+     "v": 0.55,
+     "secs": 4
+    },
+    "id": "g9"
+   },
+   {
+    "type": "shield",
+    "rarity": "rare",
+    "level": 10,
+    "name": "Volt Cell",
+    "stats": {
+     "capacity": 90,
+     "delay": 3.9,
+     "rate": 30.5
+    },
+    "id": "g10"
+   },
+   {
+    "type": "shield",
+    "rarity": "common",
+    "level": 6,
+    "name": "Tin Cell",
+    "stats": {
+     "capacity": 50,
+     "delay": 4.6,
+     "rate": 13.5
+    },
+    "id": "g11"
+   },
+   {
+    "type": "armor",
+    "rarity": "legendary",
+    "level": 12,
+    "name": "Juggernaut",
+    "stats": {
+     "dr": 0.17,
+     "hp": 55
+    },
+    "id": "g12"
+   },
+   {
+    "type": "armor",
+    "rarity": "rare",
+    "level": 7,
+    "name": "Plate Vest",
+    "stats": {
+     "dr": 0.09,
+     "hp": 23
+    },
+    "id": "g13"
+   },
+   {
+    "type": "mag",
+    "rarity": "epic",
+    "level": 10,
+    "name": "Drum Mag",
+    "stats": {
+     "mag": 0.54,
+     "reload": 0.15
+    },
+    "id": "g14"
+   },
+   {
+    "type": "grip",
+    "rarity": "rare",
+    "level": 9,
+    "name": "Brace Grip",
+    "stats": {
+     "recoil": 0.2,
+     "spread": 0.09
+    },
+    "id": "g15"
+   },
+   {
+    "type": "scope",
+    "rarity": "legendary",
+    "level": 12,
+    "name": "Oracle 2.5x",
+    "stats": {
+     "zoom": 2.5,
+     "aimSpread": 0.57
+    },
+    "id": "g16"
+   }
+  ],
+  "shield": "g1",
+  "armor": "g2",
+  "attach": {
+   "rivet": {
+    "grip": "g3",
+    "scope": "g4",
+    "muzzle": "g5",
+    "mag": "g6"
+   },
+   "buzz": {
+    "mag": "g7"
+   },
+   "pip": {
+    "muzzle": "g8"
+   }
+  },
+  "next": 17,
+  "found": 16,
+  "starterVest": true,
+  "starter": true
+ },
+ "progress": {
+  "highest": 12,
+  "gained": 0,
+  "xp": 0,
+  "level": 1,
+  "points": 0,
+  "earned": 0,
+  "loadoutMax": 3
+ },
+ "plan": {
+  "id": "mountains",
+  "level": 1,
+  "name": "Pine Ridge",
+  "intro": "Robots have overrun the ridge trail. Clear each valley to open its gate."
+ },
+ "run": {
+  "time": 0.30000000000000004,
+  "kills": 0,
+  "shots": 0,
+  "hits": 0,
+  "coreHits": 0,
+  "deaths": 0,
+  "gems": 0,
+  "retries": 3,
+  "started": true,
+  "introT": -0.05,
+  "xp": 0,
+  "g0": 0
+ },
+ "maxHp": 142,
+ "shield": {
+  "max": 156,
+  "cur": 156,
+  "delay": 2.9,
+  "rate": 69,
+  "since": 99,
+  "charging": false,
+  "rarity": "legendary",
+  "perk": {
+   "id": "nova",
+   "v": 512,
+   "radius": 18,
+   "nova5": 1
+  },
+  "nova": true,
+  "boostT": 0,
+  "boost": 0,
+  "id": "g1"
+ }
+}

@@ -202,3 +202,15 @@ static func weapon_drops_roll(r: Variant) -> void:
 static func weapon_drops_melee(r: Variant, weapon_id: String) -> void:
 	if has("WeaponDrops", "melee"):
 		cls("WeaponDrops").call("melee", r, weapon_id)
+
+
+## robots / troopers / their launchers receive the sun shadow of a map that has one (Inkbolt shadows.js markActors):
+## an InkLook actor material moved onto ZoneLook's shadow-receiving variant (u_sh_on = 0 on maps without shadows)
+static var actor_shadows := true
+static func shadowed(mat: ShaderMaterial) -> ShaderMaterial:
+	if not actor_shadows or mat == null:
+		return mat
+	var zl := cls("ZoneLook")
+	if zl != null and zl.has_method("with_shadow"):
+		return zl.call("with_shadow", mat)
+	return mat

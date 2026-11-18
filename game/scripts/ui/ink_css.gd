@@ -524,10 +524,16 @@ static func _paint_layer(ci: CanvasItem, pts: PackedVector2Array, r: Rect2, src:
 					ct.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 					_img[tkey] = ct
 				var off := pair(pos_s, r.size.x - tile.x, r.size.y - tile.y) if pos_s != "" else Vector2.ZERO
-				var uv := PackedVector2Array()
-				for p2 in pts:
-					uv.append((p2 - r.position - off) / tile)
-				ci.draw_polygon(pts, PackedColorArray([mod]), uv, _img[tkey])
+				var pieces: Array = [pts]
+				if rep_s.contains("no-repeat"):
+					# one tile only, at its background-position (the chamfer corner bands of the holo frames)
+					var tr := Rect2(r.position + off, tile)
+					pieces = Geometry2D.intersect_polygons(pts, PackedVector2Array([tr.position, Vector2(tr.end.x, tr.position.y), tr.end, Vector2(tr.position.x, tr.end.y)]))
+				for pc: PackedVector2Array in pieces:
+					var uv := PackedVector2Array()
+					for p2 in pc:
+						uv.append((p2 - r.position - off) / tile)
+					ci.draw_polygon(pc, PackedColorArray([mod]), uv, _img[tkey])
 				return
 			var glen := absf(r.size.x * dir.x) + absf(r.size.y * dir.y)
 			var st := _stops(L["parts"], L["from"], glen)
@@ -737,12 +743,20 @@ static func box(ci: CanvasItem, r: Rect2, s: Dictionary, alpha := 1.0, opt := {}
 	alpha *= float(s.get("opacity", "1").to_float()) if opt.get("own_opacity", true) else 1.0
 	if alpha <= 0.003:
 		return
+	if s.has("maskImage") and String(s.get("backgroundImage", "")).contains("gradient") and not String(s.get("backgroundImage", "")).contains("url("):
+		masked_box(ci, r, s, alpha)
+		return
 	var paths := outline(r, s)
 	if paths.is_empty():
 		return
 	if opt.has("wobble"):
 		for i in paths.size():
 			paths[i] = wobble(paths[i], opt["wobble"])
+	if opt.has("clip"):
+		var cut: Array = Geometry2D.intersect_polygons(paths[0], opt["clip"])
+		if cut.is_empty():
+			return
+		paths[0] = cut[0]
 	var clipped: bool = s.has("clipPath")
 	var main: PackedVector2Array = paths[0]
 	var hole: PackedVector2Array = paths[1] if paths.size() > 1 else PackedVector2Array()
@@ -781,8 +795,27 @@ static func box(ci: CanvasItem, r: Rect2, s: Dictionary, alpha := 1.0, opt := {}
 		var sizes := split_top(s.get("backgroundSize", "auto"))
 		var poss := split_top(s.get("backgroundPosition", "0% 0%"))
 		var reps := split_top(s.get("backgroundRepeat", "repeat"))
+		if sizes.is_empty():
+			sizes = PackedStringArray(["auto"])
+		if poss.is_empty():
+			poss = PackedStringArray(["0% 0%"])
+		if reps.is_empty():
+			reps = PackedStringArray(["repeat"])
 		for i in range(layers.size() - 1, -1, -1):
 			_paint_layer(ci, main, r, layers[i], sizes[i % sizes.size()], poss[i % poss.size()], reps[i % reps.size()], alpha)
+	# border-image: <gradient> 1 (the 1-px slices of a gradient the size of the border box, stretched over the border
+	# bands): painted as the gradient over the border box, cut to the four border bands inside the outline
+	var bimg: String = s.get("borderImage", "")
+	if bimg != "":
+		var bwi := [px(s.get("borderTopWidth", 0)), px(s.get("borderRightWidth", 0)), px(s.get("borderBottomWidth", 0)), px(s.get("borderLeftWidth", 0))]
+		var bands := [Rect2(r.position, Vector2(r.size.x, bwi[0])), Rect2(r.position.x, r.end.y - bwi[2], r.size.x, bwi[2]),
+			Rect2(r.position.x, r.position.y + bwi[0], bwi[3], r.size.y - bwi[0] - bwi[2]), Rect2(r.end.x - bwi[1], r.position.y + bwi[0], bwi[1], r.size.y - bwi[0] - bwi[2])]
+		for band: Rect2 in bands:
+			if band.size.x <= 0.0 or band.size.y <= 0.0:
+				continue
+			var bp := PackedVector2Array([band.position, Vector2(band.end.x, band.position.y), band.end, Vector2(band.position.x, band.end.y)])
+			for piece: PackedVector2Array in Geometry2D.intersect_polygons(main, bp):
+				_paint_layer(ci, piece, r, bimg, "auto", "0% 0%", "no-repeat", alpha)
 	# inset shadows
 	var sh2 := shadows(s.get("boxShadow"))
 	for i in range(sh2.size() - 1, -1, -1):
@@ -1204,18 +1237,37 @@ static func _attr(svg: String, name: String) -> String:
 
 
 static func _rgb_to_hex(svg: String) -> String:
-	# ThorVG reads #RRGGBB; computed colours arrive as rgb() / rgba()
-	var out := svg
+	# ThorVG reads #RRGGBB; computed colours arrive as rgb() / rgba(). An rgba() alpha multiplies the tag's own
+	# fill-opacity / stroke-opacity (the capture writes both: fill="rgba(.., 0.07)" fill-opacity="1").
 	var re := RegEx.new()
 	re.compile("(fill|stroke|color|stop-color)=\"(rgba?\\([^\"]*\\))\"")
-	var ms := re.search_all(out)
-	for i in range(ms.size() - 1, -1, -1):
-		var m := ms[i]
-		var c := color(m.get_string(2))
-		var rep := "%s=\"%s\"" % [m.get_string(1), hex(c)]
-		if c.a < 0.999 and m.get_string(1) != "color":
-			rep += " %s-opacity=\"%s\"" % [m.get_string(1), c.a]
-		out = out.substr(0, m.get_start()) + rep + out.substr(m.get_end())
+	var re_tag := RegEx.new()
+	re_tag.compile("<[^>]+>")
+	var out := ""
+	var last := 0
+	for tm: RegExMatch in re_tag.search_all(svg):
+		out += svg.substr(last, tm.get_start() - last)
+		var tag := tm.get_string()
+		var ms := re.search_all(tag)
+		for i in range(ms.size() - 1, -1, -1):
+			var m := ms[i]
+			var prop := m.get_string(1)
+			var c := color(m.get_string(2))
+			var rep := "%s=\"%s\"" % [prop, hex(c)]
+			tag = tag.substr(0, m.get_start()) + rep + tag.substr(m.get_end())
+			if c.a < 0.999 and (prop == "fill" or prop == "stroke" or prop == "stop-color"):
+				var oprop := ("stop-opacity" if prop == "stop-color" else prop + "-opacity")
+				var ro := RegEx.new()
+				ro.compile(" " + oprop + "=\"([^\"]*)\"")
+				var om := ro.search(tag)
+				var f := 1.0
+				if om != null:
+					f = om.get_string(1).to_float()
+					tag = tag.substr(0, om.get_start()) + tag.substr(om.get_end())
+				tag = tag.replace(rep, rep + " %s=\"%s\"" % [oprop, c.a * f])
+		out += tag
+		last = tm.get_end()
+	out += svg.substr(last)
 	return out
 
 
@@ -1373,3 +1425,103 @@ static func contain(box: Rect2, sz: Vector2, posx := 0.5, posy := 0.5) -> Rect2:
 	var k := minf(box.size.x / sz.x, box.size.y / sz.y)
 	var d := sz * k
 	return Rect2(box.position + Vector2((box.size.x - d.x) * posx, (box.size.y - d.y) * posy), d)
+
+
+# ------------------------------------------------------------------------------------------------ mask-image
+
+## colour of one gradient layer at box point p (r = the box); linear, repeating-linear and radial gradients
+static func layer_at(L: Dictionary, r: Rect2, p: Vector2, tile := Vector2.ZERO) -> Color:
+	match String(L.get("type", "")):
+		"linear":
+			var ang: float = L["angle"]
+			var dir := Vector2(sin(ang), -cos(ang))
+			var box := r.size if tile == Vector2.ZERO else tile
+			var q := p - r.position
+			if tile != Vector2.ZERO:
+				q = Vector2(fposmod(q.x, tile.x), fposmod(q.y, tile.y))
+			var glen := absf(box.x * dir.x) + absf(box.y * dir.y)
+			var st := _stops(L["parts"], L["from"], glen)
+			var t := (q - box * 0.5).dot(dir) + glen * 0.5
+			if L["repeat"] and st.size() > 1:
+				var f0: float = st[0][1]
+				var span: float = st[st.size() - 1][1] - f0
+				if span > 0.001:
+					t = f0 + fposmod(t - f0, span)
+			return ramp_at(st, t)
+		"radial":
+			var g := _radial_geom(L, r)
+			var q2: Vector2 = (p - (g[0] as Vector2)) / (g[1] as Vector2)
+			if tile != Vector2.ZERO:
+				# a tiled radial (dots): circle in each tile, px stops
+				var c := Vector2(fposmod(p.x - r.position.x, tile.x), fposmod(p.y - r.position.y, tile.y)) - tile * 0.5
+				var st2 := _stops(L["parts"], L["from"], 1.0)
+				return ramp_at(st2, c.length())
+			return ramp_at(g[2], q2.length())
+	return Color(0, 0, 0, 0)
+
+
+## [centre, radius (Vector2), stops relative to the radius] of a radial-gradient layer in box r
+static func _radial_geom(L: Dictionary, r: Rect2) -> Array:
+	var shape: String = L["shape"]
+	var centre := r.position + r.size * 0.5
+	var at := shape.find("at ")
+	var size_part := shape.substr(0, at).strip_edges() if at >= 0 else shape
+	if at >= 0:
+		var cp := split_top(shape.substr(at + 3), " ")
+		if cp.size() >= 2:
+			centre = r.position + Vector2(length(cp[0], r.size.x), length(cp[1], r.size.y))
+	var sp := split_top(size_part.replace("ellipse", "").replace("circle", "").strip_edges(), " ")
+	var rel := centre - r.position
+	var dx := maxf(rel.x, r.size.x - rel.x)
+	var dy := maxf(rel.y, r.size.y - rel.y)
+	var rad := Vector2(dx, dy) * sqrt(2.0)
+	if sp.size() >= 2 and (sp[0].ends_with("%") or sp[0].ends_with("px")):
+		rad = Vector2(length(sp[0], r.size.x), length(sp[1], r.size.y))
+	elif sp.size() == 1 and sp[0].ends_with("px"):
+		rad = Vector2(px(sp[0]), px(sp[0]))
+	elif size_part.contains("closest-side"):
+		rad = Vector2(minf(rel.x, r.size.x - rel.x), minf(rel.y, r.size.y - rel.y))
+	elif size_part.contains("farthest-side"):
+		rad = Vector2(dx, dy)
+	elif size_part.contains("circle"):
+		var d := Vector2(dx, dy).length()
+		rad = Vector2(d, d)
+	var st := _stops(L["parts"], L["from"], 0.0)
+	for e: Array in st:
+		if e[1] > 1.5:
+			e[1] = e[1] / maxf(rad.x, 0.001)
+	return [centre, Vector2(maxf(rad.x, 0.001), maxf(rad.y, 0.001)), st]
+
+
+## a box whose CSS has mask-image (gradients only): its background layers composited and multiplied by the mask's
+## alpha on the CPU at quarter resolution, cached; drawn stretched over the box
+static func masked_box(ci: CanvasItem, r: Rect2, s: Dictionary, alpha: float) -> void:
+	var key := "mask|%s|%s|%s|%.1f|%.1f" % [s.get("backgroundImage", ""), s.get("backgroundSize", ""), s.get("maskImage", ""), r.size.x, r.size.y]
+	if not _img.has(key):
+		var k := 0.25
+		var w := maxi(2, int(r.size.x * k))
+		var h := maxi(2, int(r.size.y * k))
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var rr := Rect2(Vector2.ZERO, r.size)
+		var layers := split_top(s.get("backgroundImage", ""))
+		var sizes := split_top(s.get("backgroundSize", "auto"))
+		var masks := split_top(s.get("maskImage", ""))
+		var bc := color(s.get("backgroundColor", "transparent"))
+		for y in h:
+			for x in w:
+				var p := Vector2((x + 0.5) / k, (y + 0.5) / k)
+				var c := bc
+				for i in range(layers.size() - 1, -1, -1):
+					var sz: String = sizes[i % sizes.size()] if not sizes.is_empty() else "auto"
+					var tile := Vector2.ZERO if (sz == "auto" or sz == "auto auto") else pair(sz, r.size.x, r.size.y)
+					var top := layer_at(_layer(layers[i]), rr, p, tile)
+					var oa := top.a + c.a * (1.0 - top.a)
+					if oa > 0.0001:
+						c = Color((top.r * top.a + c.r * c.a * (1.0 - top.a)) / oa, (top.g * top.a + c.g * c.a * (1.0 - top.a)) / oa, (top.b * top.a + c.b * c.a * (1.0 - top.a)) / oa, oa)
+				var m := 1.0
+				for mk: String in masks:
+					m *= layer_at(_layer(mk), rr, p).a
+				c.a *= m
+				img.set_pixel(x, y, c)
+		_img[key] = ImageTexture.create_from_image(img)
+	ci.draw_texture_rect(_img[key], r, false, Color(1, 1, 1, alpha))

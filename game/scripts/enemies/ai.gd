@@ -194,6 +194,7 @@ var _ctx := Ctx.new()
 var _rctx := Ctx.new()
 var _rogues: Array[EnemyRobot] = []
 var _push: Array[EnemyRobot] = []
+var _sep: Array[EnemyRobot] = []
 var _free_token := false
 var _hit := {"robot": null, "t": 0.0, "zone": "body"}
 var _rob: EnemyRobot
@@ -531,10 +532,10 @@ func init_ai() -> void:
 	_load_assets()
 	if is_inside_tree():
 		_scenario = get_world_3d().scenario
-	mat = InkLook.actor_material("bots")
-	light_mat = InkLook.actor_material("bots", {"light": true})
-	key_mat = InkLook.actor_material("bots", {"key_tint": 1})
-	key_mat2 = InkLook.actor_material("bots", {"key_tint": 2})
+	mat = EnemyEnv.shadowed(InkLook.actor_material("bots"))
+	light_mat = EnemyEnv.shadowed(InkLook.actor_material("bots", {"light": true}))
+	key_mat = EnemyEnv.shadowed(InkLook.actor_material("bots", {"key_tint": 1}))
+	key_mat2 = EnemyEnv.shadowed(InkLook.actor_material("bots", {"key_tint": 2}))
 	corpse_mat = ShaderMaterial.new()
 	corpse_mat.shader = load("res://shaders/enemies/corpse.gdshader")
 	InkLook._register(corpse_mat, "toon", "robot")
@@ -793,6 +794,7 @@ func spawn(type: String, x: float, z: float, zone: int, tx: float, tz: float, op
 	r.fy = 0.0; r.gy = 0.0; r.fvy = 0.0; r.hop = 0.0
 	r.close = true; r.held = false; r.navT = 0.0; r.ign = null; r.ignT = 0.0; r.rtT = 0.0; r.ceil = INF; r.ceilT = 0.0; r.squash = 0.0
 	r.canX = x; r.canZ = z; r.canY = r.sy
+	r.leash = 0.0
 	r.maxShield = 0.0; r.shield = 0.0
 	if v.has("init"):
 		(v["init"] as Callable).call(r, opts)
@@ -821,6 +823,42 @@ func spawn_at(type: String, pos: Vector3, opts: Dictionary = {}) -> EnemyRobot:
 	var o := opts.duplicate()
 	o["y"] = pos.y
 	return spawn(type, pos.x, pos.z, zi, float(opts.get("tx", pos.x)), float(opts.get("tz", pos.z)), o)
+
+
+## Open-world garrison (no spawn can): a robot standing at (x, z) on the floor there, facing yaw, belonging to fight
+## area `area` (EnemyWorld.open zone index; -2: the area containing the spot, -1: none), in state 'idle' (ai.js idle:
+## wanders, wakes on sight in its 60 degree cone, on hearing (hear()) and on damage). It is set up exactly as a robot
+## that has just climbed out of its can (ai.js 'spawn' landing) minus the hop, the dust and the landing squash.
+## opts: the spawn opts (dmgScale; y: the floor height it stands on, default the ground there: pass a deck's top to
+## post it up on a deck or a roof), plus
+##   state  "idle" (default) | "alert" (awake now)
+##   leash  metres: idle wander goals are picked within this radius of the post instead of round the robot's
+##          current spot (an open-world addition: ai.js' idle walk drifts without limit). 0 = ai.js exactly. Default 5.
+## Returns the robot (null: the type's 40 slots are all in use).
+func spawn_garrison(type: String, x: float, z: float, yaw: float, area := -2, opts: Dictionary = {}) -> EnemyRobot:
+	if area == -2:
+		area = W.zone_at(x, z) if W != null else 0
+	var o := opts.duplicate()
+	if W != null and not o.has("y"):
+		o["y"] = W.ground_at(x, z)   # spawn() stands it on the floor at most a step above this
+	var r := spawn(type, x, z, area, x, z, o)
+	if r == null:
+		return null
+	var fly: bool = r.v.get("flying", false)
+	r.x = x; r.z = z
+	r.fy = W.floor_at(x, z, r.sy + STEP_UP) if W != null else 0.0
+	r.gy = r.fy; r.fvy = 0.0; r.hop = 0.0; r.landY = r.fy
+	r.crouch = 0.0; r.squash = 0.0; r.can = null
+	if fly:
+		r.ceil = fly_ceil(r); r.y = fly_y(r)
+	else:
+		r.y = r.gy
+	r.yaw = yaw
+	r.wx = x; r.wz = z; r.wanderT = rnd() * 2.0
+	r.seesPlayer = false; r.lost = 0.0   # a reused slot keeps its last sight result (a can spawn refreshes it while it hops)
+	r.postX = x; r.postZ = z; r.leash = dnum(opts, "leash", 5.0)
+	set_state(r, str(opts.get("state", "idle")))
+	return r
 
 
 func alive(zone := -99) -> int:
@@ -1732,7 +1770,10 @@ func update(dt: float, ctx: Dictionary) -> void:
 	p.x = float(pd.get("x", 0.0)); p.y = float(pd.get("y", 0.0)); p.z = float(pd.get("z", 0.0))
 	p.vx = float(pd.get("vx", 0.0)); p.vz = float(pd.get("vz", 0.0)); p.alive = bool(pd.get("alive", true)); p.robot = null
 	p.knockX = 0.0; p.knockZ = 0.0
-	_ctx.activeZone = int(ctx.get("activeZone", -1))
+	if ctx.has("activeZone"):
+		_ctx.activeZone = int(ctx["activeZone"])
+	else:   # open world: the fight area the player stands in (or the nearest within the margin)
+		_ctx.activeZone = W.zone_at(p.x, p.z) if (W != null and W.open_world) else -1
 	var hurt: Variant = ctx.get("hurt")
 	_ctx.hurt = hurt if _valid(hurt) else _no_hurt
 	var shake: Variant = ctx.get("shake")
@@ -1872,7 +1913,13 @@ func _update_core(dt: float, ctx: Ctx) -> void:
 				if r.wanderT <= 0.0:
 					r.wanderT = 2.0 + rnd() * 2.0
 					var a := rnd() * TAU
-					r.wx = r.x + cos(a) * 3.0; r.wz = r.z + sin(a) * 3.0
+					if r.leash > 0.0:   # a garrison (spawn_garrison) keeps near its post
+						var lr := minf(3.0, r.leash)
+						var cx := r.x if hypot(r.x - r.postX, r.z - r.postZ) + lr <= r.leash else r.postX
+						var cz := r.z if cx == r.x else r.postZ
+						r.wx = cx + cos(a) * lr; r.wz = cz + sin(a) * lr
+					else:
+						r.wx = r.x + cos(a) * 3.0; r.wz = r.z + sin(a) * 3.0
 				var wx := r.wx - r.x
 				var wz := r.wz - r.z
 				var wl := hypot(wx, wz)
@@ -2000,15 +2047,20 @@ func _update_core(dt: float, ctx: Ctx) -> void:
 			if r.state != "windup" and r.state != "attack":
 				r.crouch = maxf(0.0, r.crouch - dt * 4.0)
 		r.alert = maxf(0.0, r.alert - dt)
-	# soft separation (60% of overlap); flyers only separate from flyers
-	var n := robots.size()
+	# soft separation (60% of overlap); flyers only separate from flyers. Only the robots that take part, in pool
+	# order (the JS loops over every slot and skips the rest: same pairs, same order, same result)
+	_sep.clear()
+	for r in robots:
+		if r.on and r.state != "spawn":
+			_sep.append(r)
+	var n := _sep.size()
 	for i in n:
-		var A := robots[i]
+		var A := _sep[i]
 		if not A.on or A.state == "spawn":
 			continue
 		var ra: float = A.v["radius"]
 		for j in range(i + 1, n):
-			var b := robots[j]
+			var b := _sep[j]
 			if not b.on or b.state == "spawn" or absf(A.y - b.y) > 1.2:
 				continue
 			var sx := b.x - A.x

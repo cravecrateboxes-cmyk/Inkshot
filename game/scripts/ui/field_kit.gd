@@ -1,87 +1,63 @@
 class_name FieldKit
 extends CanvasLayer
-## Inkbolt's field kit (ui/tabmenu.js + gear.js, styled by ui/fieldkit.css): TAB opens it, the game pauses and the mouse is free.
-## Tabs: INVENTORY (item card, the 2 / 3 weapon slots with their attachment chips, shield + vest, backpack),
-## SKILLS (the seven tiers of the skill tree, detail card, points, respec) and CHARACTER (level, XP, stats, record).
-## Drawn immediate-mode on a 1920 x 1080 canvas with the holo frame from InkUI; clickable regions are collected while drawing.
-## Rules come from the ported core through InkProfile: InkLoadout (slots), InkSkills (points / buy / respec), InkLoot (gear).
+## Port of Inkbolt's field kit: src/ui/tabmenu.js (IB.TabMenu: tabs, skills, character) + src/ui/gear.js (IB.GearUI:
+## inventory). Inkbolt's own DOM for every tab and every kind of item card is captured from the running page
+## (assets/ui/layout/inventory.json, card-*.json, skills*.json, character.json) and painted by InkDom; the item pictures
+## are InkThumbs (thumbs.js: the real gun / gear models through the ink look). The captures are templates: the screen
+## is rebuilt from them for the player's own profile (InkProfile): header, the carried guns with their attachment
+## chips, the worn shield / vest, the backpack lists, the item card of the selection, the skill tree states, the
+## character sheet.
+##   bind(loot_manager, player, hud)  or  set_profile(profile)
+##   open(tab = 0)  close()  is_open      tabs: 0 inventory, 1 skills, 2 character
+## Input: Tab / Esc close, Q / E (and the chevrons) step tabs, mouse selects, Enter acts (gear.js / tabmenu.js keys).
+## Signals: closed, opened, changed (a gear or skill change was applied to the profile).
+## Sounds (audio.md): game.js:633 'ui' on open, :641 'uiBack' on close, tabmenu.js:89 / 334 'ui' tab, :336 'ui' skill,
+## :268 'dry' / :270 'pickup' pitch 1.2 buy, :280 'crunch' respec, gear.js:489 'ui' select, :504 / 530 / 535 'uiBack',
+## :546 'magIn' fit / equip.
 
 signal closed
+signal opened
+signal changed
 
-const W := 1920.0
-const H := 1080.0
-const TABS := ["INVENTORY", "SKILLS", "CHARACTER"]
+const TABS := ["inventory", "skills", "character"]
+## the player's name on the field kit (Inkbolt hardcodes "Scrapper"; the owner does not want junk theming)
+const PLAYER_NAME := "Ranger"
 
-var loot: LootManager
 var profile: InkProfile
-var player: CharacterBody3D
-var hud: InkHud
+var loot_mgr: Node
+var player: Node
+var hud: Node
+var sc: InkScreen
 var is_open := false
 var tab := 0
-var sel: Dictionary = {"kind": "slot"}
-var slot_i := 0
-var skill_sel := "overload"
-var bag_scroll := 0.0
-var bag_h := 0.0
-var hover := ""
-var regions: Array = []
-var bag_regions: Array = []
+var sel: Dictionary = {"k": "slot", "i": 0}
+var skill_sel := ""
 var confirm_respec := false
-var cv: Control
-var bagv: Control
-var scrim_tex: GradientTexture2D
-var msg := ""
-var msg_t := 0.0
-const BAG_RECT := Rect2(1340.0, 192.0, 449.0, 790.0)
-
-
-class Proxy extends Control:
-	var fn: Callable
-
-	func _draw() -> void:
-		if fn.is_valid():
-			fn.call(self)
+var confirm_discard := ""
+var run := {}                ## {level, name, time, kills, retries, deaths}: the character tab's "This level" block
 
 
 func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	sc = InkScreen.new()
+	sc.name = "FieldKit"
+	sc.mouse_filter = Control.MOUSE_FILTER_STOP
+	sc.gui_input.connect(_gui)
+	add_child(sc)
 	visible = false
-	var p := Proxy.new()
-	p.fn = Callable(self, "_paint")
-	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	p.mouse_filter = Control.MOUSE_FILTER_STOP
-	p.gui_input.connect(_gui)
-	p.mouse_exited.connect(func() -> void:
-		hover = ""
-		cv.queue_redraw())
-	add_child(p)
-	cv = p
-	var b := Proxy.new()
-	b.fn = Callable(self, "_paint_bag")
-	b.position = BAG_RECT.position
-	b.size = BAG_RECT.size
-	b.clip_contents = true
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(b)
-	bagv = b
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 1.0])
-	g.colors = PackedColorArray([Color(0.055, 0.157, 0.36, 0.5), Color(0.012, 0.031, 0.094, 0.0)])
-	scrim_tex = GradientTexture2D.new()
-	scrim_tex.gradient = g
-	scrim_tex.fill = GradientTexture2D.FILL_RADIAL
-	scrim_tex.fill_from = Vector2(0.5, 0.46)
-	scrim_tex.fill_to = Vector2(1.0, 0.46)
-	scrim_tex.width = 128
-	scrim_tex.height = 128
 
 
-func bind(l: LootManager, p: CharacterBody3D, h: InkHud) -> void:
-	loot = l
-	profile = l.profile
+func bind(l: Node, p: Node = null, h: Node = null) -> void:
+	loot_mgr = l
 	player = p
 	hud = h
+	if l != null and "profile" in l:
+		profile = l.get("profile")
+
+
+func set_profile(p: InkProfile) -> void:
+	profile = p
 
 
 func open(at_tab: int = 0) -> void:
@@ -90,15 +66,18 @@ func open(at_tab: int = 0) -> void:
 	is_open = true
 	tab = at_tab
 	visible = true
-	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if hud:
-		hud.visible = false
-	slot_i = 0
-	sel = {"kind": "slot"}
-	bag_scroll = 0.0
+	sel = {"k": "slot", "i": 0}
 	confirm_respec = false
-	_redraw()
+	if skill_sel == "":
+		skill_sel = _first_suggested()
+	Sfx.play("ui")
+	if is_inside_tree():
+		get_tree().paused = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if hud != null and hud is CanvasLayer:
+		(hud as CanvasLayer).visible = false
+	render()
+	opened.emit()
 
 
 func close() -> void:
@@ -106,19 +85,25 @@ func close() -> void:
 		return
 	is_open = false
 	visible = false
-	profile.save()
-	get_tree().paused = false
-	if player and not player.sim_input:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if hud:
-		hud.visible = true
+	Sfx.play("uiBack")
+	if profile != null:
+		profile.save()
+	if is_inside_tree():
+		get_tree().paused = false
+		if player != null and not bool(player.get("sim_input") if "sim_input" in player else false):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if hud != null and hud is CanvasLayer:
+		(hud as CanvasLayer).visible = true
 	closed.emit()
 
 
-func _redraw() -> void:
-	cv.queue_redraw()
-	bagv.queue_redraw()
+func set_tab(t: int) -> void:
+	tab = posmod(t, TABS.size())
+	confirm_respec = false
+	render()
 
+
+# ------------------------------------------------------------------------------------------------ input
 
 func _input(e: InputEvent) -> void:
 	if profile == null:
@@ -127,7 +112,7 @@ func _input(e: InputEvent) -> void:
 		if is_open:
 			close()
 			get_viewport().set_input_as_handled()
-		elif not get_tree().paused and player != null and player.hp > 0.0:
+		elif not get_tree().paused and (player == null or float(player.get("hp") if "hp" in player else 1.0) > 0.0):
 			open(0)
 			get_viewport().set_input_as_handled()
 		return
@@ -136,865 +121,968 @@ func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
 		close()
 		get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo:
-		var kc: int = (e as InputEventKey).keycode
-		if kc == KEY_Q or kc == KEY_LEFT:
-			tab = (tab + 2) % 3
-		elif kc == KEY_E or kc == KEY_RIGHT:
-			tab = (tab + 1) % 3
-		elif kc == KEY_1 or kc == KEY_2 or kc == KEY_3:
-			if tab == 0:
-				_click("slot:%d" % (kc - KEY_1))
-			else:
-				tab = kc - KEY_1
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
+		var kc := (e as InputEventKey).keycode
+		if kc == KEY_Q or kc == KEY_E:
+			Sfx.play("ui")
+			set_tab(tab + (1 if kc == KEY_E else -1))
+		elif kc == KEY_ENTER or kc == KEY_KP_ENTER:
+			if tab == 1:
+				_buy()
 		else:
 			return
-		_redraw()
 		get_viewport().set_input_as_handled()
 
 
 func _gui(e: InputEvent) -> void:
-	if e is InputEventMouseMotion:
-		var id: String = _hit((e as InputEventMouseMotion).position)
-		if id != hover:
-			hover = id
-			_redraw()
-	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-		var mb: InputEventMouseButton = e
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			var id2: String = _hit(mb.position)
-			if id2 != "":
-				_click(id2)
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN or mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			if tab == 0 and BAG_RECT.has_point(mb.position):
-				var maxs: float = maxf(0.0, bag_h - BAG_RECT.size.y)
-				bag_scroll = clampf(bag_scroll + (60.0 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -60.0), 0.0, maxs)
-				_redraw()
+	if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var hit := sc.dom.pick(sc.css_pos((e as InputEventMouseButton).position))
+		if not hit.is_empty():
+			_click(hit)
 
 
-func _hit(p: Vector2) -> String:
-	if BAG_RECT.has_point(p):
-		for r: Dictionary in bag_regions:
-			if (r["r"] as Rect2).has_point(p):
-				return str(r["id"])
-	for i in range(regions.size() - 1, -1, -1):
-		var r2: Dictionary = regions[i]
-		if (r2["r"] as Rect2).has_point(p):
-			return str(r2["id"])
+func _click(el: Dictionary) -> void:
+	var d: Dictionary = el.get("data", {})
+	if d.has("tab"):
+		Sfx.play("ui")
+		set_tab(TABS.find(String(d["tab"])))
+		return
+	if d.has("step"):
+		Sfx.play("ui")
+		set_tab(tab + int(String(d["step"])))
+		return
+	if d.has("skill"):
+		Sfx.play("ui")
+		if skill_sel == String(d["skill"]):
+			_buy()
+			return
+		skill_sel = String(d["skill"])
+		confirm_respec = false
+		render()
+		return
+	var a: String = String(d.get("act", ""))
+	if a == "close":
+		close()
+		return
+	if a == "buy":
+		_buy()
+		return
+	if a == "respec":
+		_respec()
+		return
+	if d.has("gact"):
+		_gact(String(d["gact"]), d)
+
+
+## gear.js act(): selecting and the gear changes, applied through InkProfile (the ported Inkbolt rules)
+func _gact(a: String, d: Dictionary) -> void:
+	var lo: Array = profile.loadout()
+	match a:
+		"slot":
+			Sfx.play("ui")
+			sel = {"k": "slot", "i": int(String(d.get("slot", "0")))}
+		"gun":
+			Sfx.play("ui")
+			sel = {"k": "gun", "id": String(d.get("gun", ""))}
+		"item":
+			Sfx.play("ui")
+			sel = {"k": "item", "id": String(d.get("item", "")), "w": String(d.get("w", ""))}
+		"chip":
+			Sfx.play("ui")
+			sel = {"k": "empty", "w": String(d.get("w", "")), "slot": String(d.get("sl", ""))}
+		"lock":
+			Sfx.play("ui")
+			Sfx.play("dry")
+		"moveslot", "equipgun":
+			var si := int(String(d.get("to", d.get("slot", "0"))))
+			profile.equip_gun(si, String(d.get("w", d.get("gun", ""))))
+			Sfx.play("magIn")
+			sel = {"k": "slot", "i": si}
+			_changed()
+		"unequipgun":
+			var wid := String(d.get("w", ""))
+			var nl: Array = lo.duplicate()
+			nl.erase(wid)
+			if not nl.is_empty():
+				profile.slot["loadout"] = InkLoadout.fix(nl, profile.arsenal(), profile.loadout_max())
+			Sfx.play("uiBack")
+			sel = {"k": "slot", "i": 0}
+			_changed()
+		"fit":
+			if profile.fit(String(d.get("w", "")), String(d.get("id", ""))):
+				Sfx.play("magIn")
+				_changed()
+		"equip", "wear":
+			var it: Variant = InkLoot.find(profile.gear(), String(d.get("id", "")))
+			if it != null:
+				profile.wear(InkLoot.slot_of(it), String(d.get("id", "")))
+				Sfx.play("magIn")
+				_changed()
+		"unequip", "detach":
+			var it2: Variant = InkLoot.find(profile.gear(), String(d.get("id", "")))
+			if it2 != null:
+				var at: Variant = InkLoot.attached_to(profile.gear(), String(d.get("id", "")))
+				if at != null:
+					profile.unfit(String(at["weapon"]), String(at["slot"]))
+				elif InkLoot.is_worn(it2):
+					profile.wear(InkLoot.slot_of(it2), null)
+				Sfx.play("ui")
+				_changed()
+		"drop", "dropgun":
+			Sfx.play("uiBack")
+		"discard":
+			var id := String(d.get("id", ""))
+			if confirm_discard != id:
+				confirm_discard = id
+				Sfx.play("ui")
+			else:
+				confirm_discard = ""
+				profile.scrap(id)
+				Sfx.play("uiBack")
+				sel = {"k": "slot", "i": 0}
+				_changed()
+		_:
+			Sfx.play("ui")
+	render()
+
+
+func _changed() -> void:
+	if loot_mgr != null and loot_mgr.has_method("refresh_gear"):
+		loot_mgr.call("refresh_gear")
+	changed.emit()
+
+
+func _buy() -> void:
+	if skill_sel == "":
+		return
+	if profile.buy_skill(skill_sel):
+		Sfx.play("pickup", {"pitch": 1.2})
+		confirm_respec = false
+		_changed()
+	else:
+		Sfx.play("dry")
+	render()
+
+
+func _respec() -> void:
+	if not confirm_respec:
+		confirm_respec = true
+		render()
+		return
+	var r: Dictionary = profile.respec()
+	confirm_respec = false
+	if r.get("ok", false):
+		Sfx.play("crunch")
+		skill_sel = _first_suggested()
+		_changed()
+	render()
+
+
+func _first_suggested() -> String:
+	for s: Dictionary in InkData.skills():
+		if int(s.get("tier", 1)) == 1:
+			return String(s["id"])
 	return ""
 
 
-func _say(s: String) -> void:
-	msg = s
-	msg_t = 2.4
+# ------------------------------------------------------------------------------------------------ render
 
-
-# ------------------------------------------------------------------ actions
-
-func _click(id: String) -> void:
-	var parts: PackedStringArray = id.split(":")
-	match parts[0]:
-		"tab":
-			tab = int(parts[1])
-		"close":
-			close()
-			return
-		"slot":
-			slot_i = int(parts[1])
-			sel = {"kind": "slot"}
-		"gun":
-			sel = {"kind": "gun", "id": parts[1]}
-		"item":
-			sel = {"kind": "item", "id": parts[1]}
-		"chip":
-			slot_i = int(parts[1])
-			var wid: String = _slot_gun(slot_i)
-			var it: Variant = profile.attached(wid).get(parts[2]) if wid != "" else null
-			sel = {"kind": "item", "id": (it as Dictionary)["id"]} if it != null else {"kind": "slot"}
-		"worn":
-			var wi: Variant = profile.worn(parts[1])
-			sel = {"kind": "item", "id": (wi as Dictionary)["id"]} if wi != null else {"kind": "slot"}
-		"act":
-			_act(parts[1])
-		"skill":
-			skill_sel = parts[1]
-			confirm_respec = false
-		"buy":
-			if profile.buy_skill(skill_sel):
-				loot.refresh_gear()
-				_say("Skill learned")
-		"respec":
-			if not confirm_respec:
-				confirm_respec = true
-			else:
-				var r: Dictionary = profile.respec()
-				confirm_respec = false
-				loot.refresh_gear()
-				_say("Skills reset" if r["ok"] else ("Not enough gems (%d)" % int(r.get("cost", 0)) if str(r.get("reason", "")) == "gems" else "Nothing to reset"))
-	_redraw()
-
-
-func _slot_gun(i: int) -> String:
-	var lo: Array = profile.loadout()
-	return str(lo[i]) if i < lo.size() else ""
-
-
-func _act(what: String) -> void:
-	var id: String = str(sel.get("id", ""))
-	match what:
-		"equip":
-			profile.equip_gun(slot_i, id)
-			loot.refresh_gear()
-			sel = {"kind": "slot"}
-		"fit":
-			var wid: String = _slot_gun(slot_i)
-			if wid != "" and profile.fit(wid, id):
-				loot.refresh_gear()
-				_say("Fitted to " + str(InkData.weapons()[wid]["name"]))
-		"wear":
-			var it: Variant = InkLoot.find(profile.gear(), id)
-			if it != null:
-				profile.wear(InkLoot.slot_of(it), id)
-				loot.refresh_gear()
-		"remove":
-			var it2: Variant = InkLoot.find(profile.gear(), id)
-			if it2 != null:
-				var at: Variant = InkLoot.attached_to(profile.gear(), id)
-				if at != null:
-					profile.unfit(str((at as Dictionary)["weapon"]), str((at as Dictionary)["slot"]))
-				elif InkLoot.is_worn(it2):
-					profile.wear(InkLoot.slot_of(it2), null)
-				loot.refresh_gear()
-		"scrap":
-			profile.scrap(id)
-			loot.refresh_gear()
-			sel = {"kind": "slot"}
-
-
-# ------------------------------------------------------------------ painting helpers
-
-func _rg(r: Rect2, id: String) -> void:
-	regions.append({"r": r, "id": id})
-
-
-func _t(c: CanvasItem, s: String, size: int, pos: Vector2, col: Color = InkUI.FK_TXT, align: int = 0, ol: int = 4) -> float:
-	return InkUI.text(c, InkUI.font("ranch"), size, pos, s, col, align, ol, InkUI.FK_INK)
-
-
-func _panel(c: CanvasItem, r: Rect2, title: String, right: String = "", ring: String = "cyan", icon: String = "") -> void:
-	InkUI.frame(c, r, ring, 26.0, 8.0, 3.0, 8.0, 2.0)
-	var x: float = r.position.x + 27.0
-	if icon != "":
-		InkUI.glyph(c, icon, Vector2(x + 15, r.position.y + 49), 28.0, InkUI.FK_YEL)
-		x += 42.0
-	_t(c, title, 40, Vector2(x, r.position.y + 62))
-	if right != "":
-		_t(c, right, 22, Vector2(r.end.x - 27.0, r.position.y + 60), InkUI.FK_CYAN, 1, 3)
-
-
-func _button(c: CanvasItem, r: Rect2, label: String, id: String, primary: bool, enabled: bool = true, danger: bool = false) -> void:
-	var ring: String = "yel" if primary else ("red" if danger else "cyan")
-	if not enabled:
-		ring = "grey"
-	elif hover == id:
-		ring = "white"
-	InkUI.frame(c, r, ring, 10.0, 4.0, 2.5, 4.0, 2.0, Color(0, 0, 0, 0), 1 if not enabled else 0)
-	_t(c, label, 26, Vector2(r.get_center().x, r.get_center().y + 9), InkUI.FK_TXT if enabled else Color(0.6, 0.65, 0.75), 2, 3)
-	if enabled:
-		_rg(r, id)
-
-
-func _hex_badge(c: CanvasItem, ctr: Vector2, w: float, h: float, col: Color, top: String, num: String) -> void:
-	var sh := PackedVector2Array()
-	for p: Vector2 in InkUI.hex_pts(ctr, w, h):
-		sh.append(p + Vector2(0, 3))
-	c.draw_colored_polygon(sh, InkUI.FK_INK)
-	c.draw_colored_polygon(InkUI.hex_pts(ctr, w + 4, h + 4), InkUI.FK_INK)
-	c.draw_colored_polygon(InkUI.hex_pts(ctr, w, h), col)
-	if top != "":
-		_t(c, top, int(h * 0.2), Vector2(ctr.x, ctr.y - h * 0.1), InkUI.FK_INK, 2, 0)
-	_t(c, num, int(h * 0.44), Vector2(ctr.x, ctr.y + h * 0.3), InkUI.FK_INK, 2, 0)
-
-
-func _kbd(c: CanvasItem, pos: Vector2, s: String) -> void:
-	var w: float = maxf(30.0, InkUI.text_w(InkUI.font("ranch"), 15, s) + 16.0)
-	var r := Rect2(pos, Vector2(w, 28))
-	c.draw_rect(Rect2(r.position + Vector2(0, 3), r.size), InkUI.FK_INK)
-	c.draw_rect(r, Color(0.063, 0.125, 0.243))
-	c.draw_rect(r.grow(-1), InkUI.FK_CYAN_D, false, 2.0)
-	_t(c, s, 15, Vector2(r.get_center().x, r.get_center().y + 5.5), InkUI.FK_CYAN, 2, 0)
-
-
-# ------------------------------------------------------------------ paint
-
-func _paint(c: Control) -> void:
-	regions.clear()
+func render() -> void:
 	if profile == null:
 		return
-	# scrim
-	c.draw_rect(Rect2(0, 0, W, H), Color(0.012, 0.031, 0.094, 0.9))
-	c.draw_texture_rect(scrim_tex, Rect2(0, 0, W, H), false)
-	var yy: float = 0.0
-	while yy < H:
-		c.draw_line(Vector2(0, yy), Vector2(W, yy), Color(0.67, 0.92, 1.0, 0.035), 1.0)
-		yy += 4.0
-	_p_head(c)
-	match tab:
-		0:
-			_p_inventory(c)
-		1:
-			_p_skills(c)
-		2:
-			_p_character(c)
-	# footer hints
-	var hints: Array = ["Q / E  switch tab", "CLICK  select", "TAB  close"]
-	if tab == 0:
-		hints = ["CLICK a slot, then a gun, to equip", "Q / E  switch tab", "TAB  close"]
-	elif tab == 1:
-		hints = ["CLICK a skill, then BUY", "Q / E  switch tab", "TAB  close"]
-	var hx: float = W * 0.5 - 330.0
-	for hnt: String in hints:
-		hx += _t(c, hnt, 18, Vector2(hx, 1052), Color(0.84, 0.93, 0.97), 0, 3) + 40.0
-	if msg_t > 0.0 and msg != "":
-		_t(c, msg.to_upper(), 30, Vector2(W * 0.5, 1022), InkUI.FK_YEL, 2, 5)
+	match TABS[tab]:
+		"inventory":
+			sc.show_layout(_card_layout())
+			_inventory()
+		"skills":
+			sc.show_layout("skills-spent" if InkSkills.spent(profile.skills()) > 0 else "skills")
+			_skills()
+		"character":
+			sc.show_layout("character")
+			_character()
+	_only_menu()
+	_header()
+	sc.commit()
+	sc.dom.refresh()
 
 
-func _process(dt: float) -> void:
-	if is_open and msg_t > 0.0:
-		msg_t -= dt
-		_redraw()
+## the captures hold the whole page; the field kit shows #tabmenu only
+func _only_menu() -> void:
+	for e: Dictionary in sc.dom.els:
+		if int(e.get("p", -1)) == -1:
+			var id: String = e.get("id", "")
+			if id != "tabmenu" and id != "fkDefs":
+				e["hide"] = true
+	sc._dirty = true
+	for e2: Dictionary in sc.dom.els:
+		var d: Variant = e2.get("data")
+		if d is Dictionary:
+			var dd: Dictionary = d
+			if dd.has("tab") or dd.has("act") or dd.has("gact") or dd.has("skill") or dd.has("step"):
+				e2["hit"] = "1"
 
 
-func _p_head(c: Control) -> void:
-	var lvl: int = profile.level()
-	var pg: Dictionary = profile.progress()
-	_hex_badge(c, Vector2(92, 52), 56.0, 62.0, InkUI.FK_YEL, "LV", str(lvl))
-	_t(c, InkSkills.rank_title(float(lvl)).to_upper(), 34, Vector2(134, 50))
-	var sub: String = "MAX LEVEL" if float(pg["span"]) <= 0.0 else "LV %d · %d / %d XP" % [lvl, int(float(pg["into"])), int(float(pg["span"]))]
-	_t(c, sub, 16, Vector2(136, 76), InkUI.FK_TXT2, 0, 2)
-	# tabs
-	var cx: float = W * 0.5
-	var plate_w: float = 270.0
-	var x: float = cx - (30.0 + 8.0 + 3.0 * 66.0 + 2.0 * 8.0 + 14.0 + plate_w + 14.0 + 8.0 + 30.0) * 0.5
-	_kbd(c, Vector2(x, 33), "Q")
-	x += 38.0
-	for i in 3:
-		var r := Rect2(x, 20 - (2 if tab == i else 0), 66, 62)
-		var ring: String = "yel" if tab == i else ("white" if hover == "tab:%d" % i else "cyan")
-		InkUI.frame(c, r, ring, 10.0, 4.0, 3.0, 4.0, 2.0)
-		var col: Color = InkUI.FK_YEL if tab == i else Color(0.56, 0.776, 0.871)
-		_tab_icon(c, i, r.get_center(), col)
-		if i == 1 and profile.points() > 0:
-			var br := Rect2(r.end.x - 14, r.position.y - 8, 28, 26)
-			c.draw_rect(br.grow(2.5), InkUI.FK_INK)
-			c.draw_rect(br, InkUI.FK_YEL)
-			_t(c, str(profile.points()), 18, Vector2(br.get_center().x, br.get_center().y + 7), InkUI.FK_INK, 2, 0)
-		_rg(r, "tab:%d" % i)
-		x += 74.0
-	x += 6.0
-	var pr := Rect2(x, 16, plate_w, 70)
-	InkUI.frame(c, pr, "cyan", 14.0, 5.0, 3.0, 5.0, 2.0)
-	_t(c, TABS[tab], 46, Vector2(pr.get_center().x, pr.get_center().y + 16), InkUI.FK_TXT, 2, 4)
-	x += plate_w + 14.0
-	_kbd(c, Vector2(x, 33), "E")
-	# gems + close
-	var gx: float = W - 60.0 - 120.0
-	var gr := Rect2(gx - 150, 24, 150, 48)
-	c.draw_rect(Rect2(gr.position + Vector2(0, 4), gr.size), Color(0.016, 0.039, 0.11, 0.55))
-	c.draw_rect(gr, Color(0.04, 0.086, 0.2, 0.85))
-	c.draw_rect(gr.grow(-1.5), InkUI.FK_CYAN_D, false, 2.5)
-	InkUI.gem_icon(c, Vector2(gr.position.x + 28, gr.get_center().y), 26.0)
-	_t(c, str(profile.gems()), 28, Vector2(gr.end.x - 16, gr.get_center().y + 10), InkUI.FK_TXT, 1, 3)
-	var cr := Rect2(W - 60.0 - 100.0, 22, 100, 52)
-	InkUI.frame(c, cr, "white" if hover == "close" else "cyan", 9.0, 4.0, 3.0, 4.0, 2.0)
-	_kbd(c, Vector2(cr.position.x + 12, cr.position.y + 12), "TAB")
-	c.draw_line(Vector2(cr.end.x - 34, cr.position.y + 18), Vector2(cr.end.x - 16, cr.position.y + 36), InkUI.FK_INK, 7.0)
-	c.draw_line(Vector2(cr.end.x - 16, cr.position.y + 18), Vector2(cr.end.x - 34, cr.position.y + 36), InkUI.FK_INK, 7.0)
-	c.draw_line(Vector2(cr.end.x - 34, cr.position.y + 18), Vector2(cr.end.x - 16, cr.position.y + 36), InkUI.FK_TXT, 3.5)
-	c.draw_line(Vector2(cr.end.x - 16, cr.position.y + 18), Vector2(cr.end.x - 34, cr.position.y + 36), InkUI.FK_TXT, 3.5)
-	_rg(cr, "close")
+func _header() -> void:
+	var lv := profile.level()
+	_t(sc.q("b", sc.q(".tm-lv")), str(lv), "centre")
+	# Inkbolt prints the fixed name "Scrapper" here; Inkshot's is PLAYER_NAME (no junk theming, owner rule)
+	_t(sc.q(".tm-title"), PLAYER_NAME)
+	var hi := int(profile.slot.get("highest", 0))
+	_t(sc.q(".tm-sub"), "Player level %d%s" % [lv, (" · level %d cleared" % hi) if hi > 0 else ""])
+	_t(sc.q("b", sc.q(".tm-gems")), str(profile.gems()), "left")
+	# the skills tab badge (points to spend)
+	var badge := sc.q(".tm-badge")
+	if not badge.is_empty():
+		var pts := profile.points()
+		sc.hide_el(badge, pts <= 0)
+		_t(badge, str(pts), "centre")
 
 
-func _tab_icon(c: CanvasItem, i: int, ctr: Vector2, col: Color) -> void:
-	var o := Vector2(0, 2)
-	match i:
-		0:   # backpack: handle, body, flap line and a front pocket
-			for pass_i in 2:
-				var cc: Color = InkUI.FK_INK if pass_i == 0 else col
-				var g: float = 3.0 if pass_i == 0 else 0.0
-				c.draw_arc(ctr + o + Vector2(0, -12), 6.0, PI, TAU, 10, cc, 3.5 + g)
-				c.draw_rect(Rect2(ctr + o + Vector2(-14 - g, -10 - g), Vector2(28 + g * 2, 26 + g * 2)), cc)
-			c.draw_line(ctr + o + Vector2(-14, -1), ctr + o + Vector2(14, -1), InkUI.FK_INK, 2.5)
-			c.draw_rect(Rect2(ctr + o + Vector2(-8, 4), Vector2(16, 9)), InkUI.FK_INK)
-			c.draw_rect(Rect2(ctr + o + Vector2(-6, 6), Vector2(12, 5)), col)
-		1:   # skill star
-			InkUI.glyph(c, "star", ctr + o + Vector2(1, 2), 40.0, InkUI.FK_INK)
-			InkUI.glyph(c, "star", ctr + o, 34.0, col)
-		_:   # person
-			c.draw_circle(ctr + o + Vector2(0, -9), 9.0, InkUI.FK_INK)
-			c.draw_circle(ctr + o + Vector2(0, -9), 6.5, col)
-			c.draw_arc(ctr + o + Vector2(0, 15), 15.0, PI, TAU, 14, InkUI.FK_INK, 11.0)
-			c.draw_arc(ctr + o + Vector2(0, 15), 15.0, PI, TAU, 14, col, 6.0)
+# ------------------------------------------------------------------------------------------------ inventory
+
+## which captured card fits the selection (gear.js cardFor kinds)
+func _card_layout() -> String:
+	match String(sel.get("k", "slot")):
+		"slot":
+			return "inventory"
+		"gun":
+			return "card-gun-backpack"
+		"empty":
+			return "card-empty-chip"
+		"item":
+			var it: Variant = InkLoot.find(profile.gear(), String(sel.get("id", "")))
+			if it is Dictionary:
+				var t: String = it.get("type", "")
+				var r: String = it.get("rarity", "common")
+				for n: String in ["card-%s-%s" % [r, t], "card-%s-%s" % [r, "shield" if t == "shield" else "mag"]]:
+					if _has(n):
+						return n
+				if t == "armor":
+					return "card-legendary-vest"
+				if t == "shield":
+					return "card-%s-shield" % r if _has("card-%s-shield" % r) else "card-rare-shield"
+				if t == "scope":
+					return "card-legendary-scope"
+				if t == "grip":
+					return "card-rare-grip"
+				return "card-epic-mag"
+	return "inventory"
 
 
-# ------------------------------------------------------------------ inventory
-
-func _sel_model() -> Dictionary:
-	var loadout: Array = profile.loadout()
-	var cur_slot_gun: String = _slot_gun(slot_i)
-	var kind: String = str(sel.get("kind", "slot"))
-	if kind == "gun":
-		return InkCard.gun_card(str(sel["id"]), profile, cur_slot_gun, "")
-	if kind == "item":
-		var it: Variant = InkLoot.find(profile.gear(), sel["id"])
-		if it == null:
-			return {}
-		var vs: Variant = null
-		var tag: String = ""
-		var sl: String = InkLoot.slot_of(it)
-		var ws: String = InkLoot.worn_slot(profile.gear(), sel["id"])
-		var at: Variant = InkLoot.attached_to(profile.gear(), sel["id"])
-		if ws != "":
-			tag = "WORN"
-		elif at != null:
-			tag = "ON " + str(InkData.weapons()[(at as Dictionary)["weapon"]]["name"])
-		if InkLoot.is_worn(it):
-			vs = profile.worn(sl) if ws == "" else null
-		elif cur_slot_gun != "" and at == null:
-			vs = profile.attached(cur_slot_gun).get(sl)
-		return InkCard.item_card(it, vs, tag, profile)
-	# a slot
-	if slot_i >= profile.loadout_max():
-		return {"name": "Slot %d" % (slot_i + 1), "col": Color("8C98AE"), "sub": "Locked", "req": "Unlocks at LV 10", "stats": [], "notes": ["Reach player level 10 to carry a third weapon."], "perk": null, "pic": {"kind": "gear", "type": "lock"}, "tag": "", "vs": ""}
-	if slot_i < loadout.size():
-		return InkCard.gun_card(str(loadout[slot_i]), profile, "", "SLOT %d" % (slot_i + 1))
-	return {"name": "Empty slot", "col": InkUI.CY, "sub": "Slot %d" % (slot_i + 1), "req": "", "stats": [], "notes": ["Pick a gun from the backpack, then EQUIP."], "perk": null, "pic": {"kind": "gear", "type": "plus"}, "tag": "", "vs": ""}
+static func _has(n: String) -> bool:
+	return FileAccess.file_exists("res://assets/ui/layout/%s.json" % n)
 
 
-func _p_inventory(c: Control) -> void:
-	var x1: float = 104.0
-	var x2: float = 686.0
-	var x3: float = 1313.0
-	var y0: float = 108.0
-	# left: card + actions
-	var m: Dictionary = _sel_model()
-	var card_bottom: float = y0
-	if not m.is_empty():
-		card_bottom = y0 + 6.0 + InkCard.draw(c, Vector2(x1, y0 + 6.0), 546.0, m)
-	var acts: Array = _actions()
-	var ay: float = card_bottom + 22.0
-	for a: Array in acts:
-		_button(c, Rect2(x1 + 6.0, ay, 300.0, 58.0), str(a[0]), "act:" + str(a[1]), bool(a[2]), bool(a[3]), str(a[1]) == "scrap" or str(a[1]) == "remove")
-		ay += 70.0
-	# middle: equipped
-	var pr := Rect2(x2, y0, 590.0, 910.0)
-	var slots_txt: String = "%d / %d slots" % [profile.loadout().size(), profile.loadout_max()]
-	_panel(c, pr, "EQUIPPED", slots_txt, "cyan", "star")
-	var cx: float = pr.position.x + 27.0
-	var by: float = pr.position.y + 84.0
-	var loadout: Array = profile.loadout()
-	for i in 3:
-		var locked: bool = i >= profile.loadout_max()
-		var gid: String = str(loadout[i]) if i < loadout.size() else ""
-		var cur: bool = gid != "" and gid == str(player.weapons.cur)
-		_hex_badge(c, Vector2(cx + 22, by + 54), 44.0, 48.0, InkUI.FK_YEL if cur else InkUI.FK_CYAN, "", str(i + 1))
-		var wr := Rect2(cx + 54, by, 482, 108)
-		var is_sel: bool = slot_i == i and str(sel.get("kind", "")) != "item"
-		var ring: String = "yel" if is_sel else ("white" if hover == "slot:%d" % i else "cyan")
-		InkUI.frame(c, wr, "grey" if locked else ring, 14.0, 5.0, 3.0, 5.0, 2.0, Color(0, 0, 0, 0), 1 if locked else 0)
-		if locked:
-			InkUI.glyph(c, "lock", Vector2(wr.get_center().x - 60, wr.get_center().y), 34.0, Color(0.6, 0.65, 0.75))
-			_t(c, "LV 10", 24, Vector2(wr.get_center().x - 30, wr.get_center().y + 9), Color(0.7, 0.75, 0.85), 0, 3)
-		elif gid != "":
-			var tcol: Color = InkUI.tier_color(profile.tier_of(gid))
-			var cls: String = str(InkData.weapons()[gid]["cls"])
-			InkUI.gun_icon(c, cls, Rect2(wr.position.x + 60, wr.position.y + 12, wr.size.x - 120, 72), tcol, true)
-			_t(c, str(InkData.weapons()[gid]["name"]).to_upper(), 16, Vector2(wr.position.x + 18, wr.end.y - 14), InkUI.FK_TXT, 0, 3)
-			_t(c, "LV %d" % int(profile.gun_level(gid)), 16, Vector2(wr.end.x - 18, wr.end.y - 14), InkUI.FK_TXT2, 1, 3)
-		else:
-			_t(c, "+", 44, Vector2(wr.get_center().x - 50, wr.get_center().y + 16), InkUI.FK_CYAN, 2, 4)
-			_t(c, "EMPTY", 20, Vector2(wr.get_center().x + 10, wr.get_center().y + 8), InkUI.FK_TXT2, 0, 3)
-		if not locked:
-			_rg(wr, "slot:%d" % i)
-		# attachment chips
-		if gid != "" and not locked:
-			var def: Dictionary = InkData.weapons()[gid]
-			var slots: Array = InkLoot.slots_for(gid, def)
-			var mods: Dictionary = profile.attached(gid)
-			var n: int = maxi(1, slots.size())
-			var cwid: float = (482.0 - (n - 1) * 8.0) / float(n)
-			for k in slots.size():
-				var sl: String = str(slots[k])
-				var chr := Rect2(wr.position.x + k * (cwid + 8.0), wr.end.y + 8.0, cwid, 62.0)
-				var it: Variant = mods.get(sl)
-				var csel: bool = it != null and str(sel.get("id", "")) == str((it as Dictionary)["id"]) and slot_i == i
-				var cring: String = "yel" if csel else ("white" if hover == "chip:%d:%s" % [i, sl] else ("cyan" if it != null else "cyan"))
-				InkUI.frame(c, chr, cring, 9.0, 3.0, 2.5, 3.0, 2.0, InkUI.with_a(InkUI.rarity_color(str((it as Dictionary)["rarity"])), 0.45) if it != null else Color(0, 0, 0, 0))
-				var label: String = str(InkLoot.T()["slotNames"][sl]).to_upper()
-				if it != null:
-					var rc: Color = InkUI.rarity_color(str((it as Dictionary)["rarity"]))
-					InkUI.gear_glyph(c, str((it as Dictionary)["type"]), chr.get_center() + Vector2(0, -7), 28.0, InkUI.FK_INK)
-					InkUI.gear_glyph(c, str((it as Dictionary)["type"]), chr.get_center() + Vector2(0, -8), 24.0, rc)
-					_t(c, label, 13, Vector2(chr.get_center().x, chr.end.y - 8), rc, 2, 3)
-				else:
-					_t(c, "+", 30, Vector2(chr.get_center().x, chr.get_center().y + 2), InkUI.FK_CYAN, 2, 3)
-					_t(c, label, 13, Vector2(chr.get_center().x, chr.end.y - 8), InkUI.FK_TXT2, 2, 3)
-				_rg(chr, "chip:%d:%s" % [i, sl])
-		by += 192.0
-	# gear
-	_cat(c, "GEAR", Rect2(cx, by - 14.0, 536.0, 28.0))
-	var gy: float = by + 22.0
-	for sl2: String in ["shield", "armor"]:
-		var wi: Variant = profile.worn(sl2)
-		_hex_badge(c, Vector2(cx + 22, gy + 43), 44.0, 48.0, InkUI.FK_CYAN, "", "")
-		InkUI.gear_glyph(c, "shield" if sl2 == "shield" else "armor", Vector2(cx + 22, gy + 43), 22.0, InkUI.FK_INK)
-		var gr := Rect2(cx + 54, gy, 482, 86)
-		var gsel: bool = wi != null and str(sel.get("id", "")) == str((wi as Dictionary)["id"])
-		var tint: Color = InkUI.with_a(InkUI.rarity_color(str((wi as Dictionary)["rarity"])), 0.4) if wi != null else Color(0, 0, 0, 0)
-		InkUI.frame(c, gr, "yel" if gsel else ("white" if hover == "worn:" + sl2 else "cyan"), 14.0, 5.0, 3.0, 5.0, 2.0, tint)
-		if wi != null:
-			var rc2: Color = InkUI.rarity_color(str((wi as Dictionary)["rarity"]))
-			InkUI.gear_glyph(c, sl2, Vector2(gr.position.x + 52, gr.get_center().y + 2), 52.0, InkUI.FK_INK)
-			InkUI.gear_glyph(c, sl2, Vector2(gr.position.x + 52, gr.get_center().y), 46.0, rc2)
-			_t(c, str((wi as Dictionary)["name"]).to_upper(), 22, Vector2(gr.position.x + 104, gr.get_center().y + 8), rc2, 0, 3)
-			var big: String = ("%d" % int(float((wi as Dictionary)["stats"]["capacity"]))) if sl2 == "shield" else ("-%d%%" % int(round(float(InkLoot.armor_of(wi)["dr"]) * 100.0)))
-			_t(c, big, 38, Vector2(gr.end.x - 24, gr.get_center().y + 14), InkUI.FK_CYAN, 1, 4)
-		else:
-			_t(c, "NO SHIELD" if sl2 == "shield" else "NO VEST", 20, Vector2(gr.position.x + 30, gr.get_center().y + 8), InkUI.FK_TXT2, 0, 3)
-		_rg(gr, "worn:" + sl2)
-		gy += 100.0
-	# right: backpack
-	var br := Rect2(x3, y0, 503.0, 910.0)
-	_panel(c, br, "BACKPACK", "%d / %d" % [(profile.gear()["inv"] as Array).size(), profile.bag_cap()], "cyan", "cap")
-	bagv.queue_redraw()
+func _gun_key(w: String) -> String:
+	var def: Dictionary = InkData.weapons().get(w, {})
+	return "gun:" + w + ("" if String(def.get("cls", "")) == "melee" else "@" + profile.tier_of(w))
 
 
-func _cat(c: CanvasItem, label: String, r: Rect2) -> void:
-	var f: Font = InkUI.font("ranch")
-	var w: float = InkUI.text_w(f, 20, label)
-	var cy: float = r.get_center().y
-	var l0: Vector2 = Vector2(r.position.x, cy)
-	c.draw_polygon(PackedVector2Array([l0 + Vector2(0, -1.5), Vector2(r.get_center().x - w * 0.5 - 12, cy - 1.5), Vector2(r.get_center().x - w * 0.5 - 12, cy + 1.5), l0 + Vector2(0, 1.5)]),
-		PackedColorArray([Color(0.435, 0.918, 1.0, 0.0), Color(0.435, 0.918, 1.0, 0.6), Color(0.435, 0.918, 1.0, 0.6), Color(0.435, 0.918, 1.0, 0.0)]))
-	c.draw_polygon(PackedVector2Array([Vector2(r.get_center().x + w * 0.5 + 12, cy - 1.5), Vector2(r.end.x, cy - 1.5), Vector2(r.end.x, cy + 1.5), Vector2(r.get_center().x + w * 0.5 + 12, cy + 1.5)]),
-		PackedColorArray([Color(0.435, 0.918, 1.0, 0.6), Color(0.435, 0.918, 1.0, 0.0), Color(0.435, 0.918, 1.0, 0.0), Color(0.435, 0.918, 1.0, 0.6)]))
-	_t(c, label, 20, Vector2(r.get_center().x, cy + 7), InkUI.FK_CYAN, 2, 3)
+## a gun's name dressed by its tier (gunskins.js: 'Cobalt Rivet'; the Standard tier keeps the plain name)
+func _gun_name(w: String) -> String:
+	var def: Dictionary = InkData.weapons().get(w, {})
+	var nm: String = def.get("name", w)
+	if String(def.get("cls", "")) == "melee":
+		return nm
+	return InkGunSkins.gun_name(w, profile.tier_of(w), nm)
 
 
-## [label, id, primary, enabled] for the current selection.
-func _actions() -> Array:
-	var out: Array = []
-	var kind: String = str(sel.get("kind", "slot"))
-	var gid: String = _slot_gun(slot_i)
-	if kind == "gun":
-		var in_load: bool = profile.loadout().has(str(sel["id"]))
-		out.append(["EQUIP TO SLOT %d" % (slot_i + 1), "equip", true, slot_i < profile.loadout_max() and not in_load])
-	elif kind == "item":
-		var it: Variant = InkLoot.find(profile.gear(), sel["id"])
-		if it != null:
-			var worn: bool = InkLoot.worn_slot(profile.gear(), sel["id"]) != ""
-			var at: Variant = InkLoot.attached_to(profile.gear(), sel["id"])
-			if InkLoot.is_worn(it):
-				if worn:
-					out.append(["TAKE OFF", "remove", false, true])
-				else:
-					out.append(["WEAR", "wear", true, true])
-			elif at != null:
-				out.append(["REMOVE", "remove", false, true])
+func _gear_key(it: Dictionary) -> String:
+	var t: String = it.get("type", "")
+	var td: Dictionary = InkLoot.T()["types"].get(t, {})
+	var models: Dictionary = td.get("models", {})
+	var per := false
+	if not models.is_empty():
+		var first: Variant = models.values()[0]
+		for v: Variant in models.values():
+			if v != first:
+				per = true
+	return "gear:" + (t + "." + String(it.get("rarity", "")) if per else t)
+
+
+func _inventory() -> void:
+	var g: Dictionary = profile.gear()
+	var lo: Array = profile.loadout()
+	var mx := _loadout_max()
+	# ---- EQUIPPED: weapon rows (captured: three rows; row 3 locked until the third slot opens)
+	var rows := sc.qa(".inv-wrow")
+	var eq_h := sc.q(".inv-eq")
+	_t(sc.q("span", sc.q(".ep-h", eq_h)), "%d/%d" % [lo.size(), mx], "right")
+	var chip_tpl := _chip_templates()
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		if i >= mx:
+			_collapse(row)
+			continue
+		var w: String = String(lo[i]) if i < lo.size() else ""
+		var tile := sc.q(".inv-wslot", row)
+		var pic := sc.q(".ws-pic", tile)
+		pic["thumb"] = _gun_key(w) if w != "" else ""
+		sc.hide_el(pic, w == "")
+		_t(sc.q(".ws-name", tile), _gun_name(w) if w != "" else "Empty slot")
+		tile["data"] = {"gact": "slot", "slot": str(i)}
+		# selected slot frame (.sel) and the yellow number (.cur): styles from the captured selected row
+		_chips(row, w, g, chip_tpl)
+	# ---- worn: shield, vest
+	var worn := sc.qa(".inv-worn")
+	var slots := ["shield", "armor"]
+	for k in mini(worn.size(), 2):
+		var it: Variant = profile.worn(slots[k])
+		var tile2: Dictionary = worn[k]
+		if it is Dictionary:
+			var item: Dictionary = it
+			_style_like(tile2, ".inv-worn.filled." + String(item.get("rarity", "common")))
+			var pic2 := sc.q(".sh-pic", tile2)
+			pic2["thumb"] = _gear_key(item)
+			var nm := sc.q(".ws-name", tile2)
+			_t(nm, String(item.get("name", "")))
+			var cap := sc.q(".sh-cap", tile2)
+			var st: Dictionary = item.get("stats", {})
+			if slots[k] == "shield":
+				_t(cap, str(int(st.get("capacity", 0))), "right")
+				_t(sc.q("small", cap), "/%d" % int(st.get("capacity", 0)), "right")
+				var pk := sc.q(".ws-perk", tile2)
+				var perk: Variant = item.get("perk")
+				sc.hide_el(pk, not (perk is Dictionary))
+				if perk is Dictionary:
+					_t(pk, String(InkLoot.T()["perks"].get(String(perk["id"]), {}).get("name", "")))
 			else:
-				var ok: bool = gid != "" and InkLoot.compatible(it, gid, InkData.weapons()[gid])
-				out.append(["FIT TO SLOT %d" % (slot_i + 1), "fit", true, ok])
-			out.append(["SCRAP", "scrap", false, true])
+				_t(cap, "-%d%%" % roundi(float(st.get("dr", 0.0)) * 100.0), "right")
+				_t(sc.q("small", cap), "+%d hp" % int(st.get("hp", 0)), "right")
+			tile2["data"] = {"gact": "item", "item": String(item.get("id", ""))}
+		else:
+			sc.hide_el(sc.q(".sh-pic", tile2), true)
+			sc.hide_el(sc.q(".sh-cap", tile2), true)
+			_t(sc.q(".ws-name", tile2), "No shield" if slots[k] == "shield" else "No vest")
+	# ---- bag count, gems digits
+	var inv: Array = g.get("inv", [])
+	var bag := sc.q(".inv-bag")
+	_t(sc.q("b", bag), "%d/%d" % [inv.size(), profile.bag_cap()], "right")
+	_gem_digits(sc.q(".inv-gems"), profile.gems())
+	# ---- BACKPACK
+	_backpack(g, lo)
+	# ---- the item card on the left
+	_card(g, lo)
+
+
+## the captured chip of each kind, as [layout els, index]: "<geom>|filled|<rarity>" / "<geom>|empty"
+func _chip_templates() -> Dictionary:
+	var out := {}
+	var L: Array = InkScreen.lib("inventory").get("els", [])
+	var k := 0
+	while true:
+		var r := InkScreen.find_in(L, ".inv-chip", k)
+		if r < 0:
+			break
+		k += 1
+		var parent: Dictionary = L[int(L[r]["p"])]
+		var geom := "n4" if String(parent.get("cls", "")).contains("n4") else "n3"
+		var cls: String = L[r].get("cls", "")
+		var key := geom + "|" + ("empty" if cls.contains("empty") else "filled|" + cls.split(" ")[-1])
+		if not out.has(key):
+			out[key] = r
 	return out
 
 
-func _paint_bag(b: Control) -> void:
-	bag_regions.clear()
-	if profile == null or not is_open or tab != 0:
+func _chips(row: Dictionary, w: String, g: Dictionary, tpl: Dictionary) -> void:
+	var box := sc.q(".inv-chips", row)
+	if box.is_empty():
 		return
-	var g: Dictionary = profile.gear()
-	var inv: Array = g["inv"]
-	var sections: Array = []
-	var guns: Array = []
-	for id: Variant in profile.arsenal():
-		if not profile.loadout().has(id):
-			guns.append({"kind": "gun", "id": str(id)})
-	sections.append(["WEAPONS", guns])
-	var cats: Array = [["ATTACHMENTS", ["grip", "scope", "acid", "shock", "blast", "void", "mag"]], ["SHIELDS", ["shield"]], ["ARMOUR", ["armor"]]]
-	for cat: Array in cats:
-		var list: Array = []
-		for it: Dictionary in inv:
-			if (cat[1] as Array).has(it["type"]):
-				list.append({"kind": "item", "id": it["id"], "item": it})
-		list.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool: return InkLoot.rarity_rank(str(a["item"]["rarity"])) > InkLoot.rarity_rank(str(b2["item"]["rarity"])))
-		sections.append([cat[0], list])
-	var y: float = -bag_scroll
-	var tw: float = 104.0
-	var any: bool = false
-	var ox: Vector2 = BAG_RECT.position
-	for s: Array in sections:
-		var list2: Array = s[1]
-		if list2.is_empty():
+	var old := sc.children(box)
+	for c: Dictionary in old:
+		sc.hide_el(c, true)
+		c["data"] = {}
+	if w == "":
+		return
+	var def: Dictionary = InkData.weapons().get(w, {})
+	var sl: Array = InkLoot.slots_for(w, def)
+	var items: Dictionary = profile.attached(w)
+	var geom := "n4" if sl.size() >= 4 else "n3"
+	var L: Array = InkScreen.lib("inventory").get("els", [])
+	# geometry: 4 columns (gap 6) or 3 columns (gap 8) over the chips box (fieldkit.css .inv-chips)
+	var bw := float(box["l"][2])
+	var cols := 4 if geom == "n4" else 3
+	var gap := 6.0 if geom == "n4" else 8.0
+	var cw := (bw - gap * (cols - 1)) / cols
+	for k in sl.size():
+		var slot_name: String = sl[k]
+		var it: Variant = items.get(slot_name)
+		var key := geom + "|" + ("filled|" + String(it.get("rarity", "common")) if it is Dictionary else "empty")
+		if not tpl.has(key):
+			key = geom + "|filled|rare" if it is Dictionary else geom + "|empty"
+		if not tpl.has(key):
+			for k2: String in tpl.keys():
+				if k2.begins_with(geom) and k2.contains("empty") == not (it is Dictionary):
+					key = k2
+		if not tpl.has(key):
 			continue
-		any = true
-		_cat(b, str(s[0]), Rect2(0, y, BAG_RECT.size.x, 28.0))
-		y += 40.0
-		for i in list2.size():
-			var e: Dictionary = list2[i]
-			var col: int = i % 4
-			var r := Rect2(col * (tw + 10.0), y + (i / 4) * (tw + 10.0), tw, tw)
-			var id2: String = "%s:%s" % [e["kind"], e["id"]]
-			var selected: bool = str(sel.get("kind", "")) == str(e["kind"]) and str(sel.get("id", "")) == str(e["id"])
-			var rc: Color
-			var tint: Color
-			if str(e["kind"]) == "gun":
-				rc = InkUI.tier_color(profile.tier_of(str(e["id"])))
-				tint = InkUI.with_a(rc, 0.3)
-			else:
-				rc = InkUI.rarity_color(str((e["item"] as Dictionary)["rarity"]))
-				tint = InkUI.with_a(rc, 0.42)
-			InkUI.frame(b, r, "yel" if selected else ("white" if hover == id2 else "cyan"), 12.0, 4.0, 2.5, 4.0, 2.0, tint)
-			var cc: Vector2 = r.get_center() + Vector2(0, -4)
-			if str(e["kind"]) == "gun":
-				var cls: String = str(InkData.weapons()[str(e["id"])]["cls"])
-				InkUI.gun_icon(b, cls, Rect2(r.position.x + 12, r.position.y + 22, r.size.x - 24, 40), rc, true)
-				var gname: String = str(InkData.weapons()[str(e["id"])]["name"]).to_upper()
-				_t(b, gname, InkUI.fit_size(InkUI.font("ranch"), 12, gname, tw - 14.0), Vector2(cc.x, r.end.y - 12), rc, 2, 3)
-			else:
-				var it2: Dictionary = e["item"]
-				InkUI.gear_glyph(b, str(it2["type"]), cc + Vector2(1, 2), 46.0, InkUI.FK_INK)
-				InkUI.gear_glyph(b, str(it2["type"]), cc, 40.0, rc)
-				var marker: String = ""
-				if InkLoot.worn_slot(g, it2["id"]) != "":
-					marker = "WORN"
-				elif InkLoot.attached_to(g, it2["id"]) != null:
-					marker = "FITTED"
-				if marker != "":
-					var mw: float = InkUI.text_w(InkUI.font("ranch"), 12, marker) + 10.0
-					b.draw_rect(Rect2(r.position.x + 8, r.position.y + 8, mw, 18).grow(2), InkUI.FK_INK)
-					b.draw_rect(Rect2(r.position.x + 8, r.position.y + 8, mw, 18), InkUI.FK_CYAN)
-					_t(b, marker, 12, Vector2(r.position.x + 13, r.position.y + 22), InkUI.FK_INK, 0, 0)
-				_t(b, str(InkLoot.slot_of(it2) if InkLoot.slot_of(it2) != "" else "").to_upper(), 12, Vector2(cc.x, r.end.y - 12), rc, 2, 3)
-			bag_regions.append({"r": Rect2(r.position + ox, r.size), "id": id2})
-		y += ceilf(list2.size() / 4.0) * (tw + 10.0) + 6.0
-	if not any:
-		InkUI.para(b, InkUI.font("arch"), 15, Vector2(8, 30), "Nothing in the backpack yet. Robots drop gear and guns when they go down: walk up to a glowing drop and press E.", BAG_RECT.size.x - 16.0, InkUI.FK_TXT2, 2)
-	bag_h = y + bag_scroll
-
-
-# ------------------------------------------------------------------ skills
-
-const SKILL_ICONS := {"mag": "mag", "drop": "acid", "pierce": "recoil", "bolt": "shock", "gauge": "rate", "acid": "acid", "ricochet": "chev", "heart": "hp",
-	"boom": "star", "dart": "recoil", "surge": "shock", "run": "chev", "water": "acid", "cloak": "shield", "armor": "armor", "reload": "reload", "helper": "dmg",
-	"torpedo": "recoil", "burst": "star", "endgame": "star"}
-
-
-func _skill_state(id: String) -> String:
-	var s: Dictionary = InkSkills.def(id)
-	var r: int = InkSkills.rank(profile.skills(), id)
-	if r >= int(s["max"]):
-		return "max"
-	if r > 0:
-		return "part"
-	var cb: Dictionary = InkSkills.can_buy(profile.skills(), profile.gained(), id)
-	if not InkSkills.tier_unlocked(profile.skills(), int(s["tier"])) or str(cb.get("reason", "")) == "exclusive":
-		return "locked"
-	return "open"
-
-
-func _p_skills(c: Control) -> void:
-	var x1: float = 104.0
-	var x2: float = 620.0
-	var x3: float = 1356.0
-	var y0: float = 108.0
-	var sk: Dictionary = profile.skills()
-	var gained: int = profile.gained()
-	var skill_list: Array = InkData.skills()
-	# ---- tree (centre)
-	var tr := Rect2(x2, y0, 700.0, 910.0)
-	InkUI.frame(c, tr, "cyan", 30.0, 10.0, 3.0, 8.0, 2.0)
-	var cx: float = tr.get_center().x + 20.0
-	var top: float = tr.position.y + 40.0
-	var pitch: float = (tr.size.y - 130.0) / 7.0
-	var positions: Dictionary = {}
-	for tier in range(7, 0, -1):
-		var row: int = 7 - tier
-		var cy: float = top + (row + 0.5) * pitch
-		var members: Array = skill_list.filter(func(s: Dictionary) -> bool: return int(s["tier"]) == tier)
-		for s: Dictionary in members:
-			var col: int = int(s["col"])
-			var n: int = members.size()
-			var xs: float = cx + (float(col) - (n - 1) * 0.5) * 180.0
-			positions[s["id"]] = Vector2(xs, cy)
-	# branches
-	for s: Dictionary in skill_list:
-		var tier2: int = int(s["tier"])
-		if tier2 <= 1:
-			continue
-		var p0: Vector2 = positions[s["id"]]
-		var best: Vector2 = Vector2.ZERO
-		var bd: float = 1e9
-		var below: Array = skill_list.filter(func(o: Dictionary) -> bool: return int(o["tier"]) == tier2 - 1)
-		for o: Dictionary in below:
-			var d: float = absf((positions[o["id"]] as Vector2).x - p0.x)
-			if d < bd:
-				bd = d
-				best = positions[o["id"]]
-		var lit: bool = InkSkills.tier_unlocked(sk, tier2)
-		var own: bool = InkSkills.rank(sk, str(s["id"])) > 0
-		c.draw_line(p0, best, InkUI.FK_INK, 11.0)
-		c.draw_line(p0, best, InkUI.FK_YEL if own else (InkUI.FK_CYAN if lit else Color(0.267, 0.333, 0.486)), 5.0)
-	# tier labels and gates (left of the tree)
-	for tier3 in range(1, 8):
-		var row3: int = 7 - tier3
-		var ty: float = top + (row3 + 0.5) * pitch
-		var info: Dictionary = InkSkills.tier_info(tier3)
-		var open_t: bool = InkSkills.tier_unlocked(sk, tier3)
-		_t(c, str(info["name"]).to_upper(), 20, Vector2(tr.position.x + 38, ty - 4), InkUI.FK_CYAN if open_t else Color(0.55, 0.62, 0.75), 0, 3)
-		if not open_t:
-			var need: int = int(info["gate"]) - InkSkills.spent_above(sk, tier3)
-			InkUI.glyph(c, "lock", Vector2(tr.position.x + 46, ty + 20), 20.0, Color(0.7, 0.75, 0.88))
-			_t(c, "%d PT%s" % [need, "" if need == 1 else "S"], 17, Vector2(tr.position.x + 64, ty + 26), Color(0.7, 0.75, 0.88), 0, 3)
-		elif tier3 == 7:
-			_t(c, "CAPSTONE", 15, Vector2(tr.position.x + 38, ty + 22), InkUI.FK_ORANGE, 0, 3)
-	# nodes
-	for s: Dictionary in skill_list:
-		var id: String = str(s["id"])
-		var st: String = _skill_state(id)
-		var pos: Vector2 = positions[id]
-		var cap: bool = bool(s.get("kind") == "capstone")
-		var sz: float = 90.0 if cap else 78.0
-		var r := Rect2(pos - Vector2(sz, sz) * 0.5, Vector2(sz, sz))
-		var selected: bool = skill_sel == id
-		var ring: String = {"locked": "grey", "open": "cyan", "part": "orange", "max": "green"}[st]
-		if selected:
-			ring = "yel"
-		elif hover == "skill:" + id:
-			ring = "white"
-		var buyable: bool = bool(InkSkills.can_buy(sk, gained, id)["ok"])
-		InkUI.frame(c, r.grow(2.0 if selected else 0.0), ring, 14.0, 5.0, 3.0, 5.0, 2.0, Color(0, 0, 0, 0), 1 if st == "locked" else 0)
-		var gcol: Color = Color(0.6, 0.66, 0.78) if st == "locked" else (InkUI.FK_TXT if st != "max" else Color(0.85, 1.0, 0.8))
-		var ic: String = str(SKILL_ICONS.get(str(s["icon"]), "dmg"))
-		InkUI.glyph(c, ic, pos + Vector2(1.5, 2.5), sz * 0.5, InkUI.FK_INK)
-		InkUI.glyph(c, ic, pos, sz * 0.46, gcol)
-		var rk: int = InkSkills.rank(sk, id)
-		var br := Rect2(r.end.x - 34, r.end.y - 14, 44, 24)
-		c.draw_rect(br.grow(2.5), InkUI.FK_INK)
-		c.draw_rect(br, InkUI.FK_YEL if rk >= int(s["max"]) else Color(0.063, 0.125, 0.243))
-		_t(c, "%d/%d" % [rk, int(s["max"])], 17, Vector2(br.get_center().x, br.get_center().y + 6), InkUI.FK_INK if rk >= int(s["max"]) else InkUI.FK_TXT, 2, 0)
-		if buyable:
-			var pl: float = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
-			c.draw_circle(r.position + Vector2(sz - 6, 6), 14.0, InkUI.FK_INK)
-			c.draw_circle(r.position + Vector2(sz - 6, 6), 11.0, Color(InkUI.FK_YEL, pl))
-			_t(c, "+", 20, Vector2(r.position.x + sz - 6, r.position.y + 13), InkUI.FK_INK, 2, 0)
-		_rg(r, "skill:" + id)
-	var spent: int = InkSkills.spent(sk)
-	_t(c, "SKILL TREE", 24, Vector2(tr.position.x + 40, tr.end.y - 34), InkUI.FK_TXT, 0, 4)
-	_t(c, "%d / %d" % [spent, InkSkills.total_points()], 24, Vector2(tr.end.x - 40, tr.end.y - 34), InkUI.FK_CYAN, 1, 4)
-	# ---- detail card (left)
-	var s2: Dictionary = InkSkills.def(skill_sel)
-	var dr := Rect2(x1, y0 + 4.0, 480.0, 560.0)
-	InkUI.frame(c, dr, "yel", 22.0, 7.0, 3.0, 7.0, 2.0)
-	var st2: String = _skill_state(skill_sel)
-	var ir := Rect2(dr.position.x + 28, dr.position.y + 28, 82, 82)
-	InkUI.frame(c, ir, {"locked": "grey", "open": "cyan", "part": "orange", "max": "green"}[st2], 14.0, 5.0, 3.0, 5.0, 2.0, Color(0, 0, 0, 0), 1 if st2 == "locked" else 0)
-	InkUI.glyph(c, str(SKILL_ICONS.get(str(s2["icon"]), "dmg")), ir.get_center(), 44.0, InkUI.FK_TXT)
-	var rk2: int = InkSkills.rank(sk, skill_sel)
-	_t(c, str(s2["name"]).to_upper(), 36, Vector2(ir.end.x + 18, ir.position.y + 40))
-	var kind: String = "Capstone" if s2["kind"] == "capstone" else ("Ability" if s2["kind"] == "special" else "Skill")
-	_t(c, "%s · tier %d" % [kind, int(s2["tier"])], 17, Vector2(ir.end.x + 18, ir.position.y + 68), InkUI.FK_TXT2, 0, 3)
-	_t(c, "%d/%d" % [rk2, int(s2["max"])], 26, Vector2(dr.end.x - 30, ir.position.y + 36), InkUI.FK_YEL, 1, 4)
-	var ty2: float = ir.end.y + 24.0
-	ty2 += InkUI.para(c, InkUI.font("ranch"), 20, Vector2(dr.position.x + 30, ty2 + 14), str(s2["text"]), dr.size.x - 60.0, InkUI.FK_TXT, 3) + 22.0
-	var rt: Dictionary = InkSkills.rank_text(skill_sel, rk2)
-	_t(c, "NOW", 17, Vector2(dr.position.x + 30, ty2 + 14), InkUI.FK_TXT2, 0, 3)
-	_t(c, str(rt["now"]), 19, Vector2(dr.position.x + 96, ty2 + 14), InkUI.FK_TXT, 0, 3)
-	ty2 += 30.0
-	if rt["next"] != null:
-		_t(c, "NEXT", 17, Vector2(dr.position.x + 30, ty2 + 14), InkUI.FK_YEL, 0, 3)
-		_t(c, str(rt["next"]), 19, Vector2(dr.position.x + 96, ty2 + 14), InkUI.FK_YEL, 0, 3)
-		ty2 += 30.0
-	else:
-		_t(c, "MAXED", 19, Vector2(dr.position.x + 30, ty2 + 14), InkUI.FK_GREEN, 0, 3)
-		ty2 += 30.0
-	if s2["kind"] == "rank" and (s2["ranks"] as Array).size() > 1:
-		var ranks: Array = s2["ranks"]
-		var bw: float = (dr.size.x - 60.0 - 8.0 * (ranks.size() - 1)) / ranks.size()
-		for i in ranks.size():
-			var rr := Rect2(dr.position.x + 30 + i * (bw + 8.0), ty2 + 4, bw, 36)
-			var on: bool = i < rk2
-			c.draw_rect(rr, InkUI.FK_ORANGE if on else Color(0.024, 0.055, 0.15, 0.5))
-			c.draw_rect(rr, InkUI.FK_INK if on else (InkUI.FK_YEL if i == rk2 else Color(0.435, 0.918, 1.0, 0.25)), false, 2.5)
-			_t(c, "+%s%s" % [InkData.js_str(float(ranks[i])), str(s2["unit"])], 20, Vector2(rr.get_center().x, rr.get_center().y + 7), InkUI.FK_INK if on else (InkUI.FK_YEL if i == rk2 else InkUI.FK_TXT2), 2, 0 if on else 3)
-		ty2 += 52.0
-	var cb: Dictionary = InkSkills.can_buy(sk, gained, skill_sel)
-	var why: String = ""
-	match str(cb.get("reason", "")):
-		"tier":
-			why = "Spend %d more point%s in the rows below" % [int(cb["need"]), "" if int(cb["need"]) == 1 else "s"]
-		"exclusive":
-			why = "Excluded by " + str(InkSkills.def(str(cb["owner"]))["name"])
-		"points":
-			why = "No skill points left"
-	if why != "":
-		var wr := Rect2(dr.position.x + 30, ty2 + 4, dr.size.x - 60.0, 38)
-		c.draw_rect(wr, Color(0.47, 0.08, 0.094, 0.4))
-		c.draw_rect(wr, Color(1, 0.29, 0.24, 0.5), false, 2.0)
-		InkUI.glyph(c, "lock", Vector2(wr.position.x + 20, wr.get_center().y), 20.0, InkUI.FK_RED)
-		_t(c, why, 17, Vector2(wr.position.x + 40, wr.get_center().y + 6), Color(1.0, 0.71, 0.66), 0, 3)
-	var buy_ok: bool = bool(cb["ok"])
-	_button(c, Rect2(dr.position.x + 30, dr.end.y - 84, dr.size.x - 60.0, 56), "LEARN  ·  1 POINT" if rk2 == 0 else "UPGRADE  ·  1 POINT", "buy", true, buy_ok)
-	# ---- plate: level, points, respec
-	var pl_r := Rect2(x1, dr.end.y + 18.0, 480.0, 316.0)
-	InkUI.frame(c, pl_r, "cyan", 18.0, 6.0, 3.0, 6.0, 2.0)
-	_hex_badge(c, Vector2(pl_r.position.x + 62, pl_r.position.y + 64), 56.0, 62.0, InkUI.FK_YEL, "LV", str(profile.level()))
-	_t(c, InkSkills.rank_title(float(profile.level())).to_upper(), 30, Vector2(pl_r.position.x + 108, pl_r.position.y + 76))
-	var pr := Rect2(pl_r.position.x + 28, pl_r.position.y + 122, pl_r.size.x - 56.0, 62)
-	c.draw_rect(pr, Color(0.024, 0.055, 0.15, 0.55))
-	c.draw_rect(pr.grow(-1.5), InkUI.FK_CYAN_D, false, 2.5)
-	_t(c, "SKILL POINTS", 28, Vector2(pr.position.x + 16, pr.get_center().y + 10), InkUI.FK_TXT, 0, 4)
-	var has: bool = profile.points() > 0
-	var nb := Rect2(pr.end.x - 70, pr.position.y + 6, 62, 50)
-	c.draw_rect(nb, InkUI.FK_YEL if has else Color(0.047, 0.102, 0.227))
-	_t(c, str(profile.points()), 38, Vector2(nb.get_center().x, nb.get_center().y + 14), InkUI.FK_INK if has else InkUI.FK_TXT2, 2, 0)
-	var cost: float = InkSkills.respec_cost(gained)
-	var can_rs: bool = InkSkills.spent(sk) > 0
-	_button(c, Rect2(pl_r.position.x + 28, pl_r.position.y + 204, pl_r.size.x - 56.0, 58), "CONFIRM RESET" if confirm_respec else "RESPEC", "respec", false, can_rs, true)
-	InkUI.gem_icon(c, Vector2(pl_r.end.x - 80, pl_r.position.y + 293), 20.0)
-	_t(c, "Respec costs %d gems" % int(cost), 18, Vector2(pl_r.end.x - 98, pl_r.position.y + 299), InkUI.FK_TXT2, 1, 3)
-	# ---- active skills (right)
-	var ar := Rect2(x3, y0, 460.0, 910.0)
-	_panel(c, ar, "ACTIVE", "", "cyan")
-	var ay: float = ar.position.y + 84.0
-	var count: int = 0
-	for s3: Dictionary in skill_list:
-		var rk3: int = InkSkills.rank(sk, str(s3["id"]))
-		if rk3 <= 0:
-			continue
-		count += 1
-		var ir2 := Rect2(ar.position.x + 27, ay, 54, 54)
-		InkUI.frame(c, ir2, "orange", 9.0, 3.0, 2.5, 3.0, 2.0)
-		InkUI.glyph(c, str(SKILL_ICONS.get(str(s3["icon"]), "dmg")), ir2.get_center(), 28.0, InkUI.FK_TXT)
-		_t(c, str(s3["name"]).to_upper(), 24, Vector2(ir2.end.x + 16, ay + 24), InkUI.FK_TXT, 0, 3)
-		var txt: String = str(InkSkills.rank_text(str(s3["id"]), rk3)["now"])
-		_t(c, txt, 16, Vector2(ir2.end.x + 16, ay + 48), InkUI.FK_TXT2, 0, 3)
-		_rg(ir2, "skill:" + str(s3["id"]))
-		ay += 68.0
-		if ay > ar.end.y - 60.0:
-			break
-	if count == 0:
-		InkUI.para(c, InkUI.font("arch"), 15, Vector2(ar.position.x + 27, ay + 18), "No skills yet. Pick one in the tree and spend a point. You earn a point every level.", ar.size.x - 54.0, InkUI.FK_TXT2, 2)
-
-
-# ------------------------------------------------------------------ character
-
-func _fmt_time(secs: float) -> String:
-	return "%d:%02d:%02d" % [int(secs) / 3600, (int(secs) / 60) % 60, int(secs) % 60]
-
-
-func _bar(c: CanvasItem, r: Rect2, frac: float, col: Color) -> void:
-	c.draw_rect(r.grow(3), InkUI.FK_INK)
-	c.draw_rect(r, Color(0.024, 0.055, 0.15, 0.8))
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(frac, 0.0, 1.0), r.size.y)), col)
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(frac, 0.0, 1.0), 4)), col.lightened(0.4))
-
-
-func _p_character(c: Control) -> void:
-	var y0: float = 108.0
-	var lvl: int = profile.level()
-	var pg: Dictionary = profile.progress()
-	var sk: Dictionary = profile.skills()
-	var st: Dictionary = profile.slot["stats"]
-	# identity
-	var ir := Rect2(104.0, y0, 520.0, 910.0)
-	InkUI.frame(c, ir, "yel", 26.0, 8.0, 3.0, 8.0, 2.0)
-	_hex_badge(c, Vector2(ir.get_center().x, ir.position.y + 120), 120.0, 132.0, InkUI.FK_YEL, "LV", str(lvl))
-	_t(c, InkSkills.rank_title(float(lvl)).to_upper(), 44, Vector2(ir.get_center().x, ir.position.y + 262), InkUI.FK_TXT, 2, 5)
-	_t(c, "PLAYER LEVEL %d OF %d" % [lvl, InkData.player_level_cap()], 18, Vector2(ir.get_center().x, ir.position.y + 292), InkUI.FK_TXT2, 2, 3)
-	var span: float = float(pg["span"])
-	var bx: float = ir.position.x + 40.0
-	var bw: float = ir.size.x - 80.0 - 120.0
-	_t(c, "XP", 22, Vector2(bx, ir.position.y + 352), InkUI.FK_TXT, 0, 3)
-	_bar(c, Rect2(bx + 70, ir.position.y + 336, bw - 70.0, 14), 1.0 if span <= 0.0 else float(pg["into"]) / span, InkUI.FK_ORANGE)
-	_t(c, "MAX" if span <= 0.0 else "%d / %d" % [int(float(pg["into"])), int(span)], 20, Vector2(ir.end.x - 40, ir.position.y + 352), InkUI.FK_TXT, 1, 3)
-	_t(c, "POINTS", 22, Vector2(bx, ir.position.y + 392), InkUI.FK_TXT, 0, 3)
-	var earned: int = InkSkills.earned(profile.gained())
-	_bar(c, Rect2(bx + 70, ir.position.y + 376, bw - 70.0, 14), float(earned) / float(maxi(1, InkSkills.total_points())), InkUI.FK_CYAN)
-	_t(c, "%d / %d" % [earned, InkSkills.total_points()], 20, Vector2(ir.end.x - 40, ir.position.y + 392), InkUI.FK_TXT, 1, 3)
-	if span > 0.0:
-		_t(c, "%d XP to LV %d" % [int(ceil(span - float(pg["into"]))), lvl + 1], 24, Vector2(ir.get_center().x, ir.position.y + 450), InkUI.FK_YEL, 2, 4)
-	else:
-		_t(c, "MAX LEVEL REACHED", 24, Vector2(ir.get_center().x, ir.position.y + 450), InkUI.FK_YEL, 2, 4)
-	var px: float = ir.position.x + 36.0
-	var py: float = ir.position.y + 500.0
-	_cat(c, "SKILLS", Rect2(px, py, ir.size.x - 72.0, 28.0))
-	py += 52.0
-	var any: bool = false
-	for s: Dictionary in InkData.skills():
-		if InkSkills.rank(sk, str(s["id"])) > 0:
-			any = true
-			var w: float = InkUI.text_w(InkUI.font("ranch"), 18, str(s["name"]).to_upper()) + 24.0
-			if px + w > ir.end.x - 36.0:
-				px = ir.position.x + 36.0
-				py += 40.0
-			var cr := Rect2(px, py - 22, w, 30)
-			c.draw_rect(cr.grow(2), InkUI.FK_INK)
-			c.draw_rect(cr, Color(0.063, 0.125, 0.243))
-			c.draw_rect(cr, InkUI.FK_ORANGE, false, 2.0)
-			_t(c, str(s["name"]).to_upper(), 18, Vector2(cr.get_center().x, cr.get_center().y + 6), InkUI.FK_TXT, 2, 3)
-			px += w + 10.0
-	if not any:
-		_t(c, "NONE LEARNED YET", 18, Vector2(ir.get_center().x, py), InkUI.FK_TXT2, 2, 3)
-	# stats
-	var mr := Rect2(660.0, y0, 600.0, 910.0)
-	_panel(c, mr, "COMBAT STATS", "", "cyan", "dmg")
-	var rows: Array = [
-		["Robots crushed", str(int(st.get("kills", 0)))],
-		["Deaths", str(int(st.get("deaths", 0)))],
-		["Time in the field", _fmt_time(float(st.get("time", 0)))],
-		["Gems", str(profile.gems())],
-		["Total XP", str(profile.xp())],
-		["Skill points spent", "%d / %d" % [InkSkills.spent(sk), InkSkills.total_points()]],
-		["Guns owned", str(profile.arsenal().size())],
-		["Weapon slots", "%d / 3" % profile.loadout_max()],
-		["Loot found", str(int(float(profile.gear().get("found", 0))))],
-		["Backpack", "%d / %d" % [(profile.gear()["inv"] as Array).size(), profile.bag_cap()]],
-	]
-	var ry: float = mr.position.y + 100.0
-	var fx: Dictionary = profile.skill_fx()
-	rows.append(["Damage bonus", "+%d%%" % int(round((float(fx["dmgMul"]) - 1.0) * 100.0))])
-	rows.append(["Max health", "%d" % int(player.max_hp)])
-	for r: Array in rows:
-		_t(c, str(r[0]).to_upper(), 24, Vector2(mr.position.x + 40, ry + 24), InkUI.FK_TXT, 0, 3)
-		_t(c, str(r[1]), 30, Vector2(mr.end.x - 40, ry + 26), InkUI.FK_CYAN, 1, 4)
-		c.draw_line(Vector2(mr.position.x + 40, ry + 42), Vector2(mr.end.x - 40, ry + 42), Color(0.435, 0.918, 1.0, 0.14), 2.0)
-		ry += 58.0
-	# record
-	var rr := Rect2(1296.0, y0, 520.0, 910.0)
-	_panel(c, rr, "RECORD", "", "cyan")
-	var yy: float = rr.position.y + 96.0
-	_cat(c, "LOADOUT", Rect2(rr.position.x + 30, yy, rr.size.x - 60.0, 28.0))
-	yy += 44.0
-	for i in profile.loadout().size():
-		var gid: String = str(profile.loadout()[i])
-		var tc: Color = InkUI.tier_color(profile.tier_of(gid))
-		InkUI.gun_icon(c, str(InkData.weapons()[gid]["cls"]), Rect2(rr.position.x + 32, yy - 14, 62, 30), tc, true)
-		_t(c, str(InkData.weapons()[gid]["name"]).to_upper(), 22, Vector2(rr.position.x + 112, yy + 8), InkUI.FK_TXT, 0, 3)
-		_t(c, "%s · LV %d" % [InkUI.tier_name(profile.tier_of(gid)), int(profile.gun_level(gid))], 18, Vector2(rr.end.x - 32, yy + 8), tc, 1, 3)
-		yy += 48.0
-	yy += 14.0
-	_cat(c, "GEAR", Rect2(rr.position.x + 30, yy, rr.size.x - 60.0, 28.0))
-	yy += 44.0
-	for sl: String in ["shield", "armor"]:
-		var wi: Variant = profile.worn(sl)
-		var label: String = "SHIELD" if sl == "shield" else "VEST"
-		_t(c, label, 20, Vector2(rr.position.x + 32, yy + 8), InkUI.FK_TXT2, 0, 3)
-		if wi != null:
-			_t(c, str((wi as Dictionary)["name"]).to_upper(), 22, Vector2(rr.end.x - 32, yy + 8), InkUI.rarity_color(str((wi as Dictionary)["rarity"])), 1, 3)
+		var at := Vector2(float(box["l"][0]) + k * (cw + gap), float(box["l"][1]))
+		var c2 := sc.graft_list(L, int(tpl[key]), box, at)
+		var lab := sc.q(".chip-l", c2)
+		var pic := sc.q(".chip-pic", c2)
+		if it is Dictionary:
+			_t(lab, String(it.get("name", "")), "centre")
+			pic["thumb"] = _gear_key(it)
+			c2["data"] = {"gact": "item", "item": String(it.get("id", "")), "w": w}
 		else:
-			_t(c, "NONE", 22, Vector2(rr.end.x - 32, yy + 8), InkUI.FK_TXT2, 1, 3)
-		yy += 44.0
-	yy += 14.0
-	_cat(c, "SAVE", Rect2(rr.position.x + 30, yy, rr.size.x - 60.0, 28.0))
-	yy += 44.0
-	_t(c, "Progress is saved on pickups, level-ups and when you close the kit.", 16, Vector2(rr.position.x + 32, yy + 8), InkUI.FK_TXT2, 0, 3)
+			_t(lab, String(InkLoot.T()["slotNames"].get(slot_name, slot_name)), "centre")
+			pic["thumb"] = "gear:" + InkLoot.type_for_slot(slot_name)
+			c2["data"] = {"gact": "chip", "w": w, "sl": slot_name}
+
+
+## copy the styles of the first element matching sel in the inventory capture onto e's subtree
+func _style_like(e: Dictionary, sel_s: String) -> void:
+	for src: String in ["inventory", "inventory-worn-shield-card"]:
+		var L: Array = InkScreen.lib(src).get("els", [])
+		var r := InkScreen.find_in(L, sel_s)
+		if r >= 0:
+			var a := InkScreen.subtree_of(L, r)
+			var b := InkScreen.subtree_of(sc.dom.els, int(e["i"]))
+			if a.size() != b.size():
+				var x0: Dictionary = sc.dom.els[b[0]]
+				x0["s"] = (L[a[0]]["s"] as Dictionary).duplicate()
+				return
+			for k in a.size():
+				var x: Dictionary = sc.dom.els[b[k]]
+				x["s"] = (L[a[k]]["s"] as Dictionary).duplicate()
+			return
+
+
+func _gem_digits(box: Dictionary, n: int) -> void:
+	if box.is_empty():
+		return
+	var b := sc.q("b", box)
+	var digs := sc.children(b)
+	var s := str(n)
+	# right-aligned digit boxes: the captured four; more digits reuse the pitch to the left
+	for i in digs.size():
+		var d: Dictionary = digs[i]
+		var k := s.length() - digs.size() + i
+		sc.hide_el(d, k < 0)
+		if k >= 0:
+			_t(d, s.substr(k, 1), "centre")
+
+
+func _collapse(e: Dictionary) -> void:
+	# hide e and move the siblings below it up by its height (+ the grid gap)
+	if e.is_empty():
+		return
+	sc.hide_el(e, true)
+	var p: int = int(e.get("p", -1))
+	if p < 0:
+		return
+	var h := float(e["l"][3]) + 10.0
+	for c: Dictionary in sc.children(sc.dom.els[p]):
+		if float(c["l"][1]) > float(e["l"][1]) + 1.0:
+			sc.shift_tree(c, Vector2(0, -h))
+	var gp: int = int(sc.dom.els[p].get("p", -1))
+	if gp >= 0:
+		for c2: Dictionary in sc.children(sc.dom.els[gp]):
+			if float(c2["l"][1]) > float(e["l"][1]) + 1.0 and int(c2["i"]) != p:
+				sc.shift_tree(c2, Vector2(0, -h))
+
+
+## backpack (gear.js backpackCol): guns not carried, then loose attachments, shields, armour (rarity, then level)
+func _backpack(g: Dictionary, lo: Array) -> void:
+	var list := sc.q(".inv-bplist")
+	if list.is_empty():
+		return
+	var L: Array = InkScreen.lib("inventory").get("els", [])
+	var tpl_cat := InkScreen.find_in(L, ".inv-cat")
+	var tpl_gun := InkScreen.find_in(L, ".inv-item.gun")
+	var tpl_item := {}
+	var k := 0
+	while true:
+		var r := InkScreen.find_in(L, ".gu-item", k)
+		if r < 0:
+			break
+		k += 1
+		var rar: String = String(L[r].get("cls", "")).split(" ")[-1]
+		var has_perk := InkScreen.find_in(L, ".it-perk", 0, r) >= 0
+		if not tpl_item.has(rar) and not has_perk:
+			tpl_item[rar] = r
+		if has_perk and not tpl_item.has("perk"):
+			tpl_item["perk"] = r
+	for c: Dictionary in sc.children(list):
+		sc.hide_el(c, true)
+	var x0 := float(list["l"][0]) + 2.0
+	var y := float(L[tpl_cat]["l"][1]) if tpl_cat >= 0 else float(list["l"][1])
+	var guns: Array = []
+	for w: String in profile.arsenal():
+		if not lo.has(w) and InkData.weapons().has(w):
+			guns.append(w)
+	var inv: Array = (g.get("inv", []) as Array).duplicate()
+	var loose: Array = []
+	for it: Dictionary in inv:
+		var wsl := InkLoot.worn_slot(g, it.get("id"))
+		var at: Variant = InkLoot.attached_to(g, it.get("id"))
+		if wsl != "":
+			continue
+		if at is Dictionary and lo.has(String(at["weapon"])):
+			continue
+		loose.append(it)
+	var rank := {"legendary": 0, "epic": 1, "rare": 2, "common": 3}
+	loose.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ra: int = rank.get(a.get("rarity", "common"), 4)
+		var rb: int = rank.get(b.get("rarity", "common"), 4)
+		if ra != rb:
+			return ra < rb
+		if float(a.get("level", 0)) != float(b.get("level", 0)):
+			return float(a.get("level", 0)) > float(b.get("level", 0))
+		return String(a.get("id", "")) < String(b.get("id", "")))
+	var cats := [["Weapons", "gun", guns], ["Attachments", "att", loose.filter(func(it: Dictionary) -> bool: return InkLoot.is_attachment(it))],
+		["Shields", "shield", loose.filter(func(it: Dictionary) -> bool: return String(it.get("type", "")) == "shield")],
+		["Armour", "armor", loose.filter(func(it: Dictionary) -> bool: return String(it.get("type", "")) == "armor")]]
+	var first := true
+	var count := 0
+	for cat: Array in cats:
+		var items: Array = cat[2]
+		if items.is_empty():
+			continue
+		if tpl_cat >= 0:
+			y += 0.0 if first else 14.0
+			var h4 := sc.graft_list(L, tpl_cat, list, Vector2(float(L[tpl_cat]["l"][0]), y))
+			var span := sc.q("span", h4)
+			_t(span, String(cat[0]), "centre")
+			y += float(L[tpl_cat]["l"][3]) + 8.0
+		first = false
+		if cat[1] == "gun":
+			for w2: String in items:
+				var t := sc.graft_list(L, tpl_gun, list, Vector2(float(L[tpl_gun]["l"][0]), y))
+				sc.q(".it-pic", t)["thumb"] = _gun_key(w2)
+				_t(sc.q(".it-name", t), _gun_name(w2), "centre")
+				t["data"] = {"gact": "gun", "gun": w2}
+				y += float(L[tpl_gun]["l"][3]) + 10.0
+			y -= 10.0
+		else:
+			var col := 0
+			var tw := 133.89
+			var th := 96.0
+			for it2: Dictionary in items:
+				count += 1
+				var rar2: String = it2.get("rarity", "common")
+				var src: int = tpl_item.get(rar2, tpl_item.values()[0])
+				var has_p: bool = it2.get("perk") is Dictionary
+				var t2 := sc.graft_list(L, src, list, Vector2(x0 - 2.0 + col * (tw + 10.0), y))
+				tw = float(t2["l"][2])
+				th = float(t2["l"][3])
+				sc.q(".it-pic", t2)["thumb"] = _gear_key(it2)
+				_t(sc.q(".it-name", t2), String(it2.get("name", "")), "centre")
+				var pk := sc.q(".it-perk", t2)
+				if not pk.is_empty():
+					sc.hide_el(pk, not has_p)
+				t2["data"] = {"gact": "item", "item": String(it2.get("id", ""))}
+				col += 1
+				if col == 2:
+					col = 0
+					y += th + 10.0
+			if col == 1:
+				y += th + 10.0
+			y -= 10.0
+	var bp := sc.q(".inv-bp")
+	_t(sc.q("span", sc.q(".ep-h", bp)), str(count + guns.size()), "right")
+	list["scroll"] = [0, 0, list["l"][2], y - float(list["l"][1]), list["l"][2], list["l"][3]]
+
+
+## the card on the left (gear.js cardFor): rewrites the captured card of the same kind for the selection; the blocks
+## (stats, notes, fitted mods, foot, actions) are lists cloned from their captured rows and stacked again
+func _card(g: Dictionary, lo: Array) -> void:
+	var card := sc.q(".inv-card")
+	if card.is_empty():
+		return
+	sc.vflow_init(card)
+	for e: Dictionary in sc.qa("li", sc.q(".ic-notes", card)):
+		if not e.has("_txt0n"):
+			e["_txt0n"] = (e.get("txt", []) as Array).size()
+	var k: String = sel.get("k", "slot")
+	var T: Dictionary = InkLoot.T()
+	if k == "slot" or k == "gun":
+		var w: String = String(lo[int(sel.get("i", 0))]) if k == "slot" and int(sel.get("i", 0)) < lo.size() else String(sel.get("id", ""))
+		if w == "":
+			return
+		var def: Dictionary = InkData.weapons().get(w, {})
+		var at := lo.find(w)
+		var req := sc.qa("span", sc.q(".ic-req", card))
+		var tier := profile.tier_of(w)
+		var tname: String = {"gray": "Standard", "green": "Tuned", "blue": "Rare", "purple": "Epic", "orange": "Prime"}.get(tier, "Standard")
+		if req.size() >= 2:
+			_t(req[0], "%s %s" % [tname, InkHud.cls_name(String(def.get("cls", "pistol")))])
+			_t(req[1], "Lv %d" % int(profile.gun_level(w)), "right")
+		_t(sc.q(".ic-name", card), _gun_name(w))
+		var gst: Array = InkCard.gun_stats(w, profile)
+		# a rolled magazine (wdrops.js roll: slot.gunRoll[w].mag) replaces the def's
+		var roll: Variant = (profile.slot.get("gunRoll", {}) as Dictionary).get(w)
+		if roll is Dictionary and roll.has("mag"):
+			for st0: Dictionary in gst:
+				if st0.get("key", "") == "mag":
+					var mg := roundf(float(roll["mag"]) * float(profile.skill_fx().get("magMul", 1.0)))
+					st0["txt"] = str(int(mg))
+		_stat_rows(card, gst)
+		# notes (gear.js: acid, shock, optic, extended mag, built-in scope, splash, unlimited ammo)
+		var md: Dictionary = InkLoot.apply_mods(def, profile.attached(w))
+		var notes: Array = []
+		if float(md.get("acid", 0.0)) > 0.0:
+			notes.append("Acid +%d%% of each hit over %.1f s" % [roundi(float(md["acid"]) * 100.0), float(md.get("acidDur", 0.0))])
+		if bool(profile.skill_fx().get("shock", false)):
+			notes.append("Shock rounds")
+		if md.get("optic", false) and float(md.get("aimZoom", 0.0)) > 0.0:
+			notes.append("Scope %.1fx zoom" % (1.0 / float(md["aimZoom"])))
+		var mods: Dictionary = md.get("mods", {})
+		if mods.has("mag") and def.get("mag") != null:
+			notes.append("Extended mag: +%d rounds, %d%% faster reload" % [int(float(md.get("mag", 0)) - float(def.get("mag", 0))), roundi(float(mods["mag"]["stats"].get("reload", 0.0)) * 100.0)])
+		if float(def.get("scopeZoom", 0) if def.get("scopeZoom") != null else 0) > 0.0:
+			notes.append("Built-in %sx scope" % str(def["scopeZoom"]))
+		if def.get("splash", false):
+			notes.append("Splash damage, %s m" % str(def.get("radius", 0)))
+		var rv: Variant = def.get("reserve")
+		if rv is float and is_inf(float(rv)):
+			notes.append("Unlimited spare ammo")
+		_notes(card, notes)
+		var items: Dictionary = profile.attached(w)
+		var keys: Array = items.keys()
+		var mods_ul := sc.q(".ic-mods", card)
+		sc.vlist(mods_ul, keys.size(), func(row: Dictionary, i: int) -> void:
+			var it: Dictionary = items[keys[i]]
+			sc.q(".ic-modpic", row)["thumb"] = _gear_key(it)
+			_t(sc.q("b", row), String(it.get("name", "")))
+			sc.recolour(row, String(T["rarityById"]["rare"]["color"]), String(T["rarityById"][it.get("rarity", "common")]["color"])))
+		_t(sc.q(".ic-tag", card), ("Key %d" % (at + 1)) if at >= 0 else "Backpack", "centre")
+		var elem := sc.q(".ic-elem", card)
+		if not elem.is_empty():
+			sc.hide_el(elem, float(md.get("acid", 0.0)) <= 0.0)
+		sc.q(".ic-pic", card)["thumb"] = _gun_key(w)
+		# actions: To slot N (each other slot), Unequip, Drop; a backpack gun: Swap into / Carry in, Drop
+		var acts: Array = []
+		var mx := _loadout_max()
+		if at >= 0:
+			for k2 in mx:
+				if k2 != at and (k2 < lo.size() or (k2 == lo.size() and at != lo.size() - 1)):
+					acts.append(["To slot %d" % (k2 + 1), {"gact": "moveslot", "w": w, "to": str(k2)}])
+			if lo.size() > 1:
+				acts.append(["Unequip", {"gact": "unequipgun", "w": w}])
+				acts.append(["Drop", {"gact": "dropgun", "w": w}])
+		else:
+			var tgt := mini(int(sel.get("i", 0)), mx - 1)
+			acts.append([("Swap into slot %d" if tgt < lo.size() else "Carry in slot %d") % (tgt + 1), {"gact": "equipgun", "gun": w, "slot": str(tgt)}])
+			acts.append(["Drop", {"gact": "dropgun", "w": w}])
+		_acts(card, acts)
+	elif k == "item":
+		var it2: Variant = InkLoot.find(g, String(sel.get("id", "")))
+		if not (it2 is Dictionary):
+			return
+		var item: Dictionary = it2
+		var req2 := sc.qa("span", sc.q(".ic-req", card))
+		if req2.size() >= 2:
+			_t(req2[0], "%s %s" % [T["rarityById"][item["rarity"]]["name"], T["types"].get(item["type"], {}).get("name", "Gear")])
+			_t(req2[1], "Lv %d" % int(item.get("level", 1)), "right")
+		_t(sc.q(".ic-name", card), String(item.get("name", "")))
+		var vs := sc.q(".ic-vs", card)
+		if not vs.is_empty():
+			sc.hide_el(vs, true)
+		var st: Array = []
+		for l: Dictionary in InkLoot.stat_lines(item):
+			st.append({"label": l["k"], "txt": l["v"]})
+		_stat_rows(card, st)
+		var inotes: Array = []
+		var td: Dictionary = T["types"].get(item["type"], {})
+		if not InkLoot.is_worn(item):
+			inotes.append(_fits_note(td))
+		if String(item["type"]) == "armor":
+			inotes.append("Cuts the damage that gets past your shield")
+		_notes(card, inotes)
+		sc.q(".ic-pic", card)["thumb"] = _gear_key(item)
+		var wsl := InkLoot.worn_slot(g, item.get("id"))
+		var at2: Variant = InkLoot.attached_to(g, item.get("id"))
+		_t(sc.q(".ic-tag", card), "Equipped" if wsl != "" else (("On " + _short(String(at2["weapon"]))) if at2 is Dictionary else "Backpack"), "centre")
+		var seg := sc.q(".gu-fit", card)
+		if not seg.is_empty():
+			var fits_w: Array = []
+			for x: String in lo:
+				if InkLoot.compatible(item, x, InkData.weapons()[x]):
+					fits_w.append(x)
+			var bts := sc.children(seg)
+			for i2 in bts.size():
+				var bt: Dictionary = bts[i2]
+				sc.hide_el(bt, i2 >= fits_w.size())
+				if i2 < fits_w.size():
+					var x2: String = fits_w[i2]
+					sc.q(".gu-wpic", bt)["thumb"] = _gun_key(x2)
+					_t(sc.q("span", bt, 1) if not sc.q("span", bt, 1).is_empty() else {}, _short(x2), "centre")
+					bt["data"] = {"gact": "detach" if (at2 is Dictionary and String(at2["weapon"]) == x2) else "fit", "id": String(item["id"]), "w": x2}
+		for b2: Dictionary in sc.qa("button", card):
+			var bd2: Dictionary = b2.get("data", {})
+			if bd2.has("id"):
+				bd2["id"] = String(item.get("id", ""))
+	sc.vflow(card)
+
+
+func _stat_rows(card: Dictionary, stats: Array) -> void:
+	var ul := sc.q(".ic-stats", card)
+	if ul.is_empty():
+		return
+	sc.vlist(ul, stats.size(), func(row: Dictionary, i: int) -> void:
+		var st: Dictionary = stats[i]
+		_t(sc.q("span", row), String(st.get("label", "")))
+		_t(sc.q("b", row), String(st.get("txt", "")), "right")
+		var ic := sc.q(".ic-si", row)
+		if not ic.is_empty() and st.has("icon"):
+			ic["svg"] = _si_svg(String(st["icon"]), String(ic.get("svg", "")))
+		var cm := sc.q(".cmp", row)
+		if not cm.is_empty():
+			sc.hide_el(cm, true))
+
+
+## gear.js SI stat glyphs (24 x 24, currentColor)
+const SI := {
+	"dmg": "<circle cx=\"12\" cy=\"12\" r=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\"/><path d=\"M12 1v7M12 16v7M1 12h7M16 12h7\" stroke=\"currentColor\" stroke-width=\"2.6\"/>",
+	"acc": "<path d=\"M12 3v18M3 12h18\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"4\" fill=\"currentColor\"/>",
+	"rate": "<path d=\"M4 6h10l-2-3M4 12h14M4 18h10l-2 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\"/>",
+	"reload": "<path d=\"M19 12a7 7 0 1 1-2.05-4.95\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M21 3v7h-7z\" fill=\"currentColor\"/>",
+	"mag": "<path d=\"M8 2h8l-1.2 20H9.2z\" fill=\"currentColor\"/><path d=\"M10 7h4M10 11h4M10 15h4\" stroke=\"#15121C\" stroke-width=\"1.8\"/>",
+	"recoil": "<path d=\"M4 20 18 6M12 4h8v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"/>",
+}
+
+
+func _si_svg(icon: String, old: String) -> String:
+	if not SI.has(icon) or old == "":
+		return old
+	var head := old.substr(0, old.find(">") + 1)
+	return head + SI[icon] + "</svg>"
+
+
+func _loadout_max() -> int:
+	# gear.js maxSlots: IB.Skills.loadoutMax(levels cleared); Inkshot keeps "highest" in step with the player level
+	return InkSkills.loadout_max(int(profile.slot.get("highest", profile.level())))
+
+
+static func _short(w: String) -> String:
+	var nm: String = InkData.weapons().get(w, {}).get("name", w)
+	var p := nm.split(" ")
+	return " ".join(p.slice(1)) if p.size() > 1 else nm
+
+
+static func _fits_note(td: Dictionary) -> String:
+	var cl: Array = []
+	for c: String in td.get("classes", []):
+		cl.append(InkHud.cls_name(c))
+	var t := "Fits " + ", ".join(cl)
+	if td.get("noScoped", false):
+		t += " without optics"
+	if td.get("noActions") is Array:
+		var acts: Array = []
+		for a: String in td["noActions"]:
+			acts.append(a + "s")
+		t += " (not " + ", ".join(acts) + ")"
+	return t
+
+
+func _notes(card: Dictionary, notes: Array) -> void:
+	var ul := sc.q(".ic-notes", card)
+	if ul.is_empty():
+		return
+	sc.vlist(ul, notes.size(), func(row: Dictionary, i: int) -> void:
+		if not row.has("_txt0n"):
+			row["_txt0n"] = 1
+			row["_lh"] = 20.69
+		_t(row, String(notes[i]))
+		sc.fit_lines(row))
+
+
+## the action buttons (captured: a 2 x 2 grid of .gu-btn); labels and data rewritten, extra ones hidden
+func _acts(card: Dictionary, acts: Array) -> void:
+	var bts := sc.qa(".gu-btn", card)
+	for i in bts.size():
+		var b: Dictionary = bts[i]
+		sc.hide_el(b, i >= acts.size())
+		if i < acts.size():
+			var lbl := sc.q(".btn-l", b)
+			_t(lbl if not lbl.is_empty() else b, String(acts[i][0]), "centre")
+			b["data"] = acts[i][1]
+
+
+# ------------------------------------------------------------------------------------------------ skills
+
+func _skills() -> void:
+	var sk: Dictionary = profile.skills()
+	var h := profile.gained()
+	# node styles by state class (tabmenu.js node(): st-max | st-part | st-open | st-locked, buyable, sel, cap)
+	var lib_nodes := {}
+	for src: String in ["skills", "skills-spent"]:
+		var L: Array = InkScreen.lib(src).get("els", [])
+		var k := 0
+		while true:
+			var r := InkScreen.find_in(L, ".sk-node", k)
+			if r < 0:
+				break
+			k += 1
+			var cls := _node_key(String(L[r].get("cls", "")))
+			if not lib_nodes.has(cls):
+				lib_nodes[cls] = [L, r]
+	for n: Dictionary in sc.qa(".sk-node"):
+		var id: String = String(n.get("data", {}).get("skill", ""))
+		if id == "":
+			continue
+		var s: Dictionary = InkData.skill_by_id().get(id, {})
+		var q := _state(s, sk, h)
+		var cls := "st-" + String(q["st"]) + (" cap" if String(n.get("cls", "")).contains("cap") else "") + (" buyable" if q["ok"] else "") + (" sel" if skill_sel == id else "")
+		var key := _node_key(cls)
+		var src_n: Variant = lib_nodes.get(key)
+		if src_n == null:
+			src_n = lib_nodes.get(_node_key("st-" + String(q["st"])))
+		if src_n != null:
+			var L2: Array = src_n[0]
+			var r2: int = src_n[1]
+			var a := InkScreen.subtree_of(L2, r2)
+			var b := InkScreen.subtree_of(sc.dom.els, int(n["i"]))
+			for j in mini(a.size(), b.size()):
+				var x: Dictionary = sc.dom.els[b[j]]
+				if L2[a[j]].get("tag") == "svg":
+					continue
+				x["s"] = (L2[a[j]]["s"] as Dictionary).duplicate()
+			n["tf"] = L2[r2].get("tf")
+			if n["tf"] == null:
+				n.erase("tf")
+			n.erase("_m")
+			sc.dom._prepare(n)
+		var rk := sc.q(".sk-rank", n)
+		_t(rk, "%d/%d" % [int(q["r"]), int(s.get("max", 1))], "centre")
+	# plate: level, points, respec
+	var plate := sc.q(".sk-plate")
+	_t(sc.q("b", sc.q(".fk-lv", plate)), str(profile.level()), "centre")
+	_t(sc.q(".sk-whoname", plate), PLAYER_NAME)
+	_t(sc.q("b", sc.q(".sk-points", plate)), str(profile.points()), "centre")
+	_t(sc.q(".hint", sc.q(".sk-rbtn", plate)), str(int(InkSkills.respec_cost(h))), "left")
+	_t(sc.q(".btn-l", sc.q(".sk-rbtn", plate)), "Confirm reset" if confirm_respec else "Respec")
+	# tree foot: points spent
+	_t(sc.q(".sk-spent"), str(InkSkills.spent(sk)), "right")
+	# detail card of the selection
+	var s2: Dictionary = InkData.skill_by_id().get(skill_sel, {})
+	if not s2.is_empty():
+		var card := sc.q(".sk-card")
+		var q2 := _state(s2, sk, h)
+		_t(sc.q("b", sc.q(".sk-dtxt", card)), String(s2.get("name", "")))
+		_t(sc.q(".sk-rank", card), "%d/%d" % [int(q2["r"]), int(s2.get("max", 1))], "centre")
+		_t(sc.q(".sk-text", card), String(s2.get("text", "")))
+		var cost := int(s2.get("cost", 1))
+		var lbl := ("Spend %d point%s" % [cost, "s" if cost > 1 else ""]) if q2["ok"] else (("Maxed" if int(s2.get("max", 1)) > 1 else "Owned") if String(q2["reason"]) == "max" else "Locked")
+		_t(sc.q(".btn-l", sc.q(".sk-buy", card)), lbl, "centre")
+	if not s2.is_empty():
+		var card2 := sc.q(".sk-card")
+		var q3 := _state(s2, sk, h)
+		var r3: int = int(q3["r"])
+		var tx: Dictionary = InkSkills.rank_text(skill_sel, r3)
+		var tier: Dictionary = InkSkills.tier_info(int(s2.get("tier", 1)))
+		var kind := "Endgame" if String(s2.get("kind", "")) == "capstone" else String(tier.get("name", "Tier %d" % int(s2.get("tier", 1)))) + (" · special" if String(s2.get("kind", "")) == "special" else "")
+		_t(sc.q("small", sc.q(".sk-dtxt", card2)), kind)
+		var lines := sc.q(".sk-lines", card2)
+		var ps := sc.children(lines)
+		if int(s2.get("max", 1)) > 1 and ps.size() >= 2:
+			sc.hide_el(ps[0], r3 <= 0)
+			_t(ps[0], " " + String(tx.get("now", "")))
+			_t(ps[1], " " + String(tx["next"]) if tx.get("next") != null else "Maxed out")
+		var rk := sc.q(".sk-ranks", card2)
+		var spans := sc.children(rk)
+		var ranks: Array = s2.get("ranks", [])
+		var styl := {}
+		for sp: Dictionary in spans:
+			styl[String(sp.get("cls", ""))] = (sp["s"] as Dictionary).duplicate()
+		for i in spans.size():
+			var sp2: Dictionary = spans[i]
+			sc.hide_el(sp2, i >= ranks.size())
+			if i < ranks.size():
+				var want := "on" if i < r3 else ("next" if i == r3 else "")
+				if styl.has(want):
+					sp2["s"] = (styl[want] as Dictionary).duplicate()
+				_t(sp2, "+%s%s" % [InkData.js_str(float(ranks[i])), String(s2.get("unit", ""))], "centre")
+	# active list (bonus panel): one row per owned skill, icon from its tree node
+	var icons := {}
+	for n2: Dictionary in sc.qa(".sk-node"):
+		var sid: String = String(n2.get("data", {}).get("skill", ""))
+		var ic := sc.q("svg", n2)
+		if sid != "" and not ic.is_empty():
+			icons[sid] = ic.get("svg", "")
+	var owned: Array = []
+	for s4: Dictionary in InkData.skills():
+		if InkSkills.rank(sk, String(s4["id"])) > 0:
+			owned.append(s4)
+	var ul := sc.q("ul", sc.q(".sk-blist"))
+	if not ul.is_empty():
+		sc.vlist(ul, owned.size(), func(row: Dictionary, i: int) -> void:
+			var s5: Dictionary = owned[i]
+			var r5 := InkSkills.rank(sk, String(s5["id"]))
+			var ic2 := sc.q("svg", row)
+			if not ic2.is_empty() and icons.has(String(s5["id"])):
+				ic2["svg"] = icons[String(s5["id"])]
+			_t(sc.q("b", row), String(s5.get("name", "")))
+			_t(sc.q("small", row), String(s5.get("stat", "")))
+			var v := ("+%s%s" % [InkData.js_str(float(s5["ranks"][mini(r5, int(s5["max"])) - 1])), String(s5.get("unit", ""))]) if int(s5.get("max", 1)) > 1 else "On"
+			_t(sc.q("em", row), v, "right"))
+	# active list (bonus panel) counts
+	var total := 0
+	for s3: Dictionary in InkData.skills():
+		total += int(s3.get("max", 1)) * int(s3.get("cost", 1))
+	var bf := sc.q(".sk-bfoot")
+	var bb := sc.q("b", bf)
+	_t(sc.q("small", bf), "/%d" % total, "left")
+	_t(bb, str(InkSkills.spent(sk)), "right")
+
+
+static func _node_key(cls: String) -> String:
+	var parts := cls.split(" ", false)
+	var keep: Array = []
+	for p: String in parts:
+		if p.begins_with("st-") or p in ["cap", "buyable", "sel"]:
+			keep.append(p)
+	keep.sort()
+	return " ".join(keep)
+
+
+func _state(s: Dictionary, sk: Dictionary, h: int) -> Dictionary:
+	var id: String = s.get("id", "")
+	var r := InkSkills.rank(sk, id)
+	var cb: Dictionary = InkSkills.can_buy(sk, h, id)
+	var open := InkSkills.tier_unlocked(sk, int(s.get("tier", 1)))
+	var owner := InkSkills.group_owner(sk, s.get("group"))
+	var shut := owner != "" and owner != id
+	var st := "max" if r >= int(s.get("max", 1)) else ("part" if r > 0 else ("open" if open and not shut else "locked"))
+	return {"r": r, "ok": bool(cb.get("ok", false)), "reason": String(cb.get("reason", "")), "st": st}
+
+
+# ------------------------------------------------------------------------------------------------ character
+
+func _character() -> void:
+	var lv := profile.level()
+	var xpp: Dictionary = profile.progress()
+	var id := sc.q(".ch-id")
+	_t(sc.q("b", sc.q(".ch-badge", id)), str(lv), "centre")
+	_t(sc.q(".ch-title", id), PLAYER_NAME, "centre")
+	_t(sc.q(".ch-sub", id), "Player level %d of %d" % [lv, InkData.player_level_cap()], "centre")
+	var bars := sc.qa(".ch-bar", id)
+	var span := float(xpp.get("span", 0))
+	if bars.size() >= 2:
+		var tr := sc.q("i", bars[0])
+		_wbar(sc.q("i", tr), tr, float(xpp.get("frac", 0.0)))
+		_t(sc.q("b", bars[0]), ("%s/%s" % [InkHud._fmt_int(int(floor(float(xpp.get("into", 0))))), InkHud._fmt_int(int(span))]) if span > 0.0 else "Max", "right")
+		var earned := InkSkills.earned(profile.gained())
+		var tot := InkSkills.total_points()
+		var tr2 := sc.q("i", bars[1])
+		_wbar(sc.q("i", tr2), tr2, float(earned) / maxf(1.0, tot))
+		_t(sc.q("b", bars[1]), "%d/%d" % [earned, tot], "right")
+	var nx := sc.q(".ch-next", id)
+	if span > 0.0:
+		_t(sc.q("b", nx), "%s XP" % InkHud._fmt_int(int(ceil(span - float(xpp.get("into", 0))))), "left")
+		_t(nx, " to LV %d" % (lv + 1), "centre")
+
+
+func _wbar(fill: Dictionary, track: Dictionary, f: float) -> void:
+	if fill.is_empty() or track.is_empty():
+		return
+	sc.set_width(fill, float(track["l"][2]) * clampf(f, 0.0, 1.0))
+
+
+# ------------------------------------------------------------------------------------------------ helpers
+
+func _t(e: Dictionary, t: String, anchor := "") -> void:
+	if e.is_empty():
+		return
+	sc.set_text(e, t, anchor)
