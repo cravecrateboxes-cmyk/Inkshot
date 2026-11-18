@@ -91,12 +91,74 @@ The HUD layer is 40, field kit 60, menus 70, loader 90.
 Compare: `python3 game/scripts/bench/ui_proof.py <inkbolt pngs> <godot pngs> <out> name ...` (flat #5A7896 backdrop,
 pixel difference) and `tools/sbs.py` against reference/shots; thumbs: `ui_thumb_proof.py`.
 
-## Results
-(filled in below)
+## How the captures were made (to re-make them)
+`tools/scratch/ui/` (Playwright on /home/user/inkbolt_/Source/dev.html, outputs into a scratch folder):
+- `dom_dump2.js <out>`: HUD states, loot drop / pickup card, gun peek, the field kit (inventory, every card kind, skills,
+  skills-spent, character), pause, settings, results, fail, level intro, loader, title (continue / first run).
+  `W=1920 H=1080 ONLY=kit` for the tall field kit.
+- `dom_hud.js <out>`: HUD composites, loot cards per rarity, peek cards, scope.
+- `dom_variants.js <out>` (`PNG=1` adds flat-backdrop screenshots): one JSON per HUD CSS state (60 states, see V in the
+  script) -> layouts `hud-v-<state>`; also `v-loot-items.json` (the items of the loot cards, used by the bench).
+- `dom_menus.js <out>`: keyboard focus variants (`<screen>@f<i>`) of pause, every settings category, results, fail.
+- `build_layouts.sh <root>`: dumps -> game/assets/ui/layout (+ 1080/), prunes what no screen loads.
+- `ui_layout_build.py` also repairs boxes captured under a running CSS transition (`unstick`: the skill-tree nodes keep
+  their transform while the capture switches transforms off; their boxes are mapped back through it).
+- The capture's own save (profile) is `game/scripts/bench/data/ui_save*.json`; the bench rebuilds an InkProfile from it,
+  so the Godot screens are driven by the same data as the captured ones.
+
+## Results (flat #5A7896 backdrop, both sides; Inkbolt capture left, Godot right; pixel statistics from ui_proof.py)
+RESULTS_TABLE
+
+Thumbnails (InkThumbs, the real models through InkLook, thumbs.js pipeline) against Inkbolt's own exported pictures
+(reference/shots/fieldkit/thumbs, 102 pictures): THUMBS_LINE
+
+What the pixel numbers mean: almost all remaining difference on the field-kit screens is the #fkInk wobble filter on the
+frames (an SVG turbulence displacement the painter reproduces with its own noise, so edges sit 1-2 px apart), JPEG-level
+text anti-aliasing, and the radar contents (the Inkbolt captures show live robots / pickups, the bench feeds none).
+Every screen was opened and looked at side by side; the deviations still visible are listed under Known gaps.
 
 ## Inkshot deviations on purpose
-- Logo reads INKSHOT (Inkbolt: INKB + bolt + LT); tagline and fail text without trash-bot wording (owner rule: no junk
-  theming); the rank title is InkSkills.rank_title (Inkbolt hardcodes "Scrapper").
+- Logo reads INKSHOT (Inkbolt: INKB + bolt + LT); tagline, tips and fail text without trash-bot wording (owner rule: no
+  junk theming); the player name on the field kit and over the HUD bars is FieldKit.PLAYER_NAME = "Ranger" (Inkbolt
+  hardcodes "Scrapper").
 
-## Known gaps
-(filled in below)
+## Known gaps (honest list)
+1. State coverage. Every visual state is a captured variant; states that were not captured fall back to the nearest one:
+   shield bar charging / empty only in the Common tint; weapon slot 3 locked tile, an empty weapon slot, empty worn
+   shield / vest tiles, the "bag not full" colour and empty backpack categories (Inkbolt's "inv-none" line) are not
+   captured (texts are rewritten, styles stay those of the captured state). Settings rows are captured per category,
+   but a row whose control type differs from the capture is not re-laid out.
+2. Skill tree: node states, rank badges, the detail card (lines, rank chips, buy label), plate, active list and totals
+   are bound to the profile; the ink branch colours (own / lit / off) and the lock badges between rows stay as captured
+   in the nearest capture (skills or skills-spent). Keyboard navigation of the tree is not ported (mouse only).
+3. Field kit actions use InkProfile (equip_gun, fit, wear, unfit, scrap, buy_skill, respec); "drop" (to the floor) only
+   plays the sound: the world drop belongs to the loot / level code (request below).
+4. Mouse hover states of tiles (gear.js :hover rings) are not captured; buttons in menus have keyboard focus states
+   (captured) and the mouse moves that focus.
+5. CSS features approximated by the painter: `mask-image` (radial / linear gradient masks, per-vertex grid),
+   `border-image` on the overlay holo panels (re-applied from fieldkit.css because the capture did not record it), SVG
+   `<pattern>` / `<mask>` (the scope's dot screen is missing: ThorVG does not draw them), the drop-shadow filter of the
+   menu panels (slightly larger than Chromium's), the #fkInk turbulence wobble (own noise).
+6. Loader: the gear is extruded without three.js's bevel, so the rounded edge glints of the bevel are missing; the hub
+   boss reads as a hexagon where Inkbolt's looks round. Shading, rim colours, edges, halos, motion and caption are ported.
+7. Resolutions: the field kit has both Inkbolt layouts (1280 x 720 and 1920 x 1080, picked by window height >= 900);
+   HUD, menus, loader use the 720 captures scaled to the window (Inkbolt's HUD scales the same way, --hs; its menus
+   at 1080 keep CSS px sizes, so on a 1080 window Godot's menus are 1.5x Inkbolt's size). Non-16:9 windows keep the
+   1280-wide layout anchored left (right-anchored HUD groups are not re-anchored).
+8. Not ported: the touch controls (phone buttons), the title screen's dev level picker, the field-kit gun "roll"
+   elements notes (rocket elements), the sk-tree scroll-to-selection.
+9. Thumbnails: the orange (Legendary) tier pictures differ by up to 6/255 mean (its skin's animated sheen sampled at
+   another time); Epic / Legendary shield cells come out 1-3 px smaller.
+10. Performance: a change repaints the whole HUD document (about 110-150 boxes, cached gradients / SVG / text shaping);
+    per-frame callers only cause repaints when a value changes (as hud.js). Not measured on the A18 Pro target.
+
+## Requests to other areas
+- level / integrator: create InkGameUI (above), feed it every frame like game.js does, set WeaponsEnv.hud and InkGear.hud
+  to `ui.hud`, call `ui.hud.peek_track(camera, player_pos)` each frame while a peek card shows, give `ui.kit.ammo` the
+  carried guns' ammo, `ui.kit.run` the run record and `ui.kit.max_hp`; handle the gear-drop action (gear.js 'drop' /
+  'dropgun' put the item / gun on the floor in front of the player) by connecting `ui.kit.changed`.
+- loot (loot_manager.gd): still calls the old InkUI / InkCard helpers (kept); its hud.banner / ticker / kill_feed calls
+  map to the Inkbolt lanes through thin wrappers in hud.gd; switch them to hud.toast(text, secs, lane), hud.feed,
+  hud.loot(item, note) when convenient.
+- weapons: publish the reload / spread / scope values (ws.state, ws.t / ws.reloadT, W.spread, ws.scopeK) as the HUD
+  example above reads them.

@@ -5,11 +5,15 @@
  "ready": [
   "i-06650c22e917b930b",
   "i-051a8eb61350870f9",
-  "i-01c8a54d82cb4866d"
+  "i-01c8a54d82cb4866d",
+  "i-072d7addb52f10ad3",
+  "i-0e5d07d967da57047"
  ],
  "cpu": [
   "i-051a8eb61350870f9",
-  "i-01c8a54d82cb4866d"
+  "i-01c8a54d82cb4866d",
+  "i-072d7addb52f10ad3",
+  "i-0e5d07d967da57047"
  ],
  "gpu_old": "i-06650c22e917b930b",
  "instances": [

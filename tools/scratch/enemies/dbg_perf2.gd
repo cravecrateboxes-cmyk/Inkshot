@@ -26,6 +26,5 @@ func _init():
 		var t2 := Time.get_ticks_usec()
 		if f >= 60: tu += t1 - t0; ts += t2 - t1
 	W.close()
-	if ai.rig: print("rig prof animate ", ai.rig.prof[0] / 240000.0 * 300 / 300, " write ", ai.rig.prof[1] / 300000.0, " mix ", ai.rig.prof[2] / 300000.0)
 	print(OS.get_environment("ONLY"), " thr ", W.threaded, " update ms ", tu / 240000.0, " sync ms ", ts / 240000.0, " alive ", ai.alive())
 	quit()

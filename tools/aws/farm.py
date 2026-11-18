@@ -218,6 +218,7 @@ command -v node || (curl -fsSL https://nodejs.org/dist/v22.23.0/node-v22.23.0-li
 [ -d /opt/pw/node_modules/playwright ] || (mkdir -p /opt/pw && cd /opt/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium)
 nproc; free -g | head -2; df -h / | tail -1
 nvidia-smi -L 2>/dev/null || echo no-gpu
+touch /var/run/inkbolt-active /var/run/inkbolt-ready
 echo SETUP-OK
 '''.replace('GODOTURL', GODOT_URL)
 
