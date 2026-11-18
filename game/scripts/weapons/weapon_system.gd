@@ -310,6 +310,7 @@ func _sync_legacy() -> void:
 func _process(dt: float) -> void:
 	if vm == null or ws.is_empty() or player == null:
 		return
+	dt = minf(dt, 0.1)   # game.js frame(): dtRaw = min(0.1, elapsed)
 	t_all += dt
 	_read_player(dt)
 	_sync_legacy()

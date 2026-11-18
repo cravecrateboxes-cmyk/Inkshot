@@ -177,9 +177,10 @@ func _boot() -> void:
 	# the robots: one ZoneNav per fight area over the terrain + boxes, Inkbolt's own flow fields
 	ai = EnemyAI.new()
 	add_child(ai)
-	enemy_world = EnemyWorld.open(fw.box_world, areas)
+	enemy_world = EnemyWorld.open(fw.box_world, areas, {"pad": 8.0})   # chases near an area's edge keep pathing
 	ai.set_world(enemy_world)
 	ai.set_level(map_level())
+	ai.prewarm(18)                     # trooper rigs and kit materials built now, not in the first fight
 	ai.robot_died.connect(_on_robot_died)
 	EnemyEnv.projectiles = weapons.projectiles
 	EnemyEnv.mute = false
@@ -720,6 +721,7 @@ func _hud_level(gain: int) -> void:
 
 ## game.js frame / playFrame, the part before the player and the weapons run: hit-stop, intro hold, actions
 func _process(dt: float) -> void:
+	dt = minf(dt, 0.1)   # game.js frame(): dtRaw = min(0.1, elapsed)
 	t_all += dt
 	if mode == "boot" or weapons == null:
 		return
@@ -852,6 +854,7 @@ func _push_health() -> void:
 
 ## the rest of playFrame, once the player has moved, the weapons have run and the camera is placed
 func _late(dt: float) -> void:
+	dt = minf(dt, 0.1)   # game.js frame(): dtRaw = min(0.1, elapsed)
 	if mode == "title" or mode == "boot":
 		return
 	var tl0 := Time.get_ticks_usec()
